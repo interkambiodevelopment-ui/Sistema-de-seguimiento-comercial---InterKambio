@@ -5,10 +5,11 @@
 @section('titulo', $editando ? 'Editar usuario' : 'Nuevo usuario')
 
 @section('contenido')
-<h1 class="h4 mb-3">{{ $editando ? 'Editar usuario' : 'Nuevo usuario' }}</h1>
+<a href="{{ route('usuarios.index') }}" class="ik-back">&larr; Volver a usuarios</a>
+<h1 class="ik-title mt-3 mb-4">{{ $editando ? 'Editar usuario' : 'Nuevo usuario' }}</h1>
 
 <form method="POST" action="{{ $editando ? route('usuarios.update', $usuario) : route('usuarios.store') }}"
-      class="card card-body shadow-sm" style="max-width: 640px" novalidate>
+      class="card card-body" style="max-width: 640px" novalidate>
     @csrf
     @if ($editando) @method('PUT') @endif
 

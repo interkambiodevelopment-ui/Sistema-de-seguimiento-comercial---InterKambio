@@ -16,9 +16,11 @@ class InicioController extends Controller
         $abiertas = Prospecto::visiblesPara($user)->abiertos();
 
         return view('inicio', [
+            'hoy' => $svc->hoy(),
             'grupos' => $grupos,
             'totalAbiertas' => (clone $abiertas)->count(),
             'valorEnCurso' => (float) (clone $abiertas)->sum('valor_estimado'),
+            'embudo' => $svc->resumenEmbudo(Prospecto::visiblesPara($user)),
             'diasProximos' => (int) config('seguimiento.dias_proximos'),
             'diasEstancado' => (int) config('seguimiento.dias_estancado'),
         ]);

@@ -451,26 +451,36 @@ class SeguimientoService
         $filas = ($consulta ?? Prospecto::query())
             ->abiertos()
             ->with('responsable')
-            // los mensajes entrantes del cliente no cuentan como contacto del equipo
-            ->withMax(['contactos' => fn ($q) => $q->where('medio', '!=', Medio::FormularioWeb->value)], 'fecha')
             ->orderBy('proximo_seguimiento')
             ->orderByDesc('valor_estimado')
             ->orderBy('id')
             ->get();
 
+        // Último contacto del equipo de cada oportunidad, en una sola consulta
+        // (los mensajes entrantes del cliente no cuentan como contacto del equipo)
+        $ultimos = Contacto::query()
+            ->whereIn('prospecto_id', $filas->pluck('id'))
+            ->where('medio', '!=', Medio::FormularioWeb->value)
+            ->orderByDesc('fecha')->orderByDesc('id')
+            ->get(['prospecto_id', 'fecha', 'resumen'])
+            ->unique('prospecto_id')
+            ->keyBy('prospecto_id');
+
         foreach ($filas as $p) {
-            $ult = $p->contactos_max_fecha
-                ? $this->fecha(substr((string) $p->contactos_max_fecha, 0, 10))
+            $c = $ultimos->get($p->id);
+            $ult = $c
+                ? CarbonImmutable::instance($c->fecha)->startOfDay()
                 : CarbonImmutable::instance($p->created_at)->startOfDay();
             $diasSin = $this->dias($ult, $hoy);
+            $resumen = $c?->resumen;
 
             if (! $p->proximo_seguimiento) {
-                $out['sin_seguimiento'][] = new Recordatorio($p, $ult, $diasSin, null);
+                $out['sin_seguimiento'][] = new Recordatorio($p, $ult, $diasSin, null, $resumen);
 
                 continue;
             }
             $seg = CarbonImmutable::instance($p->proximo_seguimiento)->startOfDay();
-            $r = new Recordatorio($p, $ult, $diasSin, $this->dias($seg, $hoy));
+            $r = new Recordatorio($p, $ult, $diasSin, $this->dias($seg, $hoy), $resumen);
             if ($seg->lt($hoy)) {
                 $out['vencidos'][] = $r;
             } elseif ($seg->eq($hoy)) {

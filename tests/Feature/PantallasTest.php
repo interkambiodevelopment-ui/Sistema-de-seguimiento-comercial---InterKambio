@@ -20,16 +20,20 @@ class PantallasTest extends TestCase
         $ids = DatosDemo::cargar(app(SeguimientoService::class));
         $this->actingAs($admin);
 
-        $this->get('/')->assertOk()->assertSee('Recordatorios del día')->assertSee('Uniformes Andinos SAC')
-            ->assertSee('Estancados');
+        $this->get('/')->assertOk()->assertSee('Tienes 4 seguimientos por atender')
+            ->assertSee('2 vencidos y 2 para hoy.')->assertSee('Atender ahora')->assertSee('Uniformes Andinos SAC')
+            ->assertSee('Vencido hace 2 días')->assertSee('Para hoy')->assertSee('Valor en curso')
+            ->assertSee('Dónde está el dinero')->assertSee('Cierres');
         $this->get('/prospectos')->assertOk()->assertSee('Beltec Energía');
         $this->get('/prospectos?servicio=diseno_web&estado=contactado&q=jorge')->assertOk()
             ->assertSee('Jorge Quispe')->assertDontSee('Ana Torres');
         $this->get('/prospectos/nuevo')->assertOk()->assertSee('Registrar prospecto');
-        $this->get('/embudo')->assertOk()->assertSee('50.0 %');
+        $this->get('/embudo')->assertOk()->assertSee('50%');
         $this->get('/usuarios')->assertOk();
         $this->get('/usuarios/nuevo')->assertOk();
         $this->get("/usuarios/{$admin->id}/editar")->assertOk();
+
+        $this->get("/prospectos/{$ids['libreria']}/editar")->assertOk()->assertSee('Zona de peligro');
 
         foreach ($ids as $id) {
             $this->get("/prospectos/{$id}")->assertOk();

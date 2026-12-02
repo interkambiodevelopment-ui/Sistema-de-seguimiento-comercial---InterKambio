@@ -1,0 +1,231 @@
+/*
+ * Tema visual de Interkambio Seguimiento (sobre Bootstrap 5, sin compilación).
+ * Paleta: fondo cálido, verde azulado como color principal, tarjetas blancas redondeadas.
+ */
+:root {
+    --ik-bg: #faf8f4;
+    --ik-surface: #ffffff;
+    --ik-border: #ebe6dd;
+    --ik-border-strong: #ddd7cc;
+    --ik-text: #1d2626;
+    --ik-muted: #69716f;
+    --ik-teal: #11766a;
+    --ik-teal-dark: #0c5d53;
+    --ik-teal-soft: #e4f1ee;
+    --ik-dark: #1f2626;
+    --ik-chip: #efebe4;
+    --ik-red: #b42318;
+    --ik-red-soft: #fde8e6;
+    --ik-amber: #8a5a00;
+    --ik-amber-soft: #fdf1d4;
+    --ik-amber-strong: #e0a106;
+    --ik-green: #1f7a4a;
+    --ik-green-soft: #e3f3ea;
+
+    --bs-body-font-family: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --bs-body-bg: var(--ik-bg);
+    --bs-body-color: var(--ik-text);
+    --bs-secondary-color: var(--ik-muted);
+    --bs-border-color: var(--ik-border);
+    --bs-primary: #11766a;
+    --bs-primary-rgb: 17, 118, 106;
+    --bs-link-color: #11766a;
+    --bs-link-color-rgb: 17, 118, 106;
+    --bs-link-hover-color: #0c5d53;
+    --bs-link-hover-color-rgb: 12, 93, 83;
+    --bs-border-radius: .6rem;
+    --bs-border-radius-lg: 1rem;
+    --bs-focus-ring-color: rgba(17, 118, 106, .2);
+}
+
+body { font-size: .95rem; -webkit-font-smoothing: antialiased; }
+a { text-decoration: none; }
+a:hover { text-decoration: underline; }
+.text-muted, .text-secondary { color: var(--ik-muted) !important; }
+.text-teal { color: var(--ik-teal) !important; }
+.fw-800 { font-weight: 800; }
+
+/* ---------------------------------------------------------------- barra superior */
+.ik-nav { background: var(--ik-surface); border-bottom: 1px solid var(--ik-border); }
+.ik-nav .navbar-brand { font-weight: 700; font-size: 1.15rem; color: var(--ik-text); display: flex; align-items: center; gap: .6rem; }
+.ik-brand-mark {
+    width: 34px; height: 34px; border-radius: .55rem; background: var(--ik-teal); color: #fff;
+    font-weight: 800; font-size: 1.1rem; display: inline-flex; align-items: center; justify-content: center;
+}
+.ik-nav .nav-link { border-radius: 999px; padding: .42rem .95rem !important; color: #3c4543; font-weight: 500; margin: 0 .1rem; }
+.ik-nav .nav-link:hover { background: var(--ik-chip); text-decoration: none; }
+.ik-nav .nav-link.active { background: var(--ik-teal); color: #fff; font-weight: 600; }
+.ik-nav .dropdown-toggle::after { display: none; }
+
+/* ---------------------------------------------------------------- tipografía */
+.ik-title { font-weight: 800; letter-spacing: -.025em; font-size: 2.15rem; line-height: 1.15; margin: 0; }
+.ik-title-sm { font-weight: 800; letter-spacing: -.02em; font-size: 1.6rem; margin: 0; }
+.ik-subtitle { color: var(--ik-muted); font-size: 1.05rem; }
+.ik-kicker { color: var(--ik-teal); font-weight: 600; font-size: .92rem; }
+.ik-section-label { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: #5c6462; margin: 1.6rem 0 .7rem; }
+.ik-field-label { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: #5c6462; margin-bottom: .1rem; }
+.ik-back { color: var(--ik-teal); font-weight: 500; font-size: .92rem; }
+
+/* ---------------------------------------------------------------- tarjetas */
+.card {
+    --bs-card-border-color: var(--ik-border);
+    --bs-card-border-radius: 1rem;
+    --bs-card-inner-border-radius: calc(1rem - 1px);
+    --bs-card-cap-bg: transparent;
+    --bs-card-spacer-y: 1.35rem;
+    --bs-card-spacer-x: 1.5rem;
+    box-shadow: none;
+}
+.card-header { border-bottom-color: var(--ik-border); font-weight: 700; padding-top: 1.1rem; padding-bottom: .9rem; }
+.card-title-ik { font-weight: 700; font-size: 1.05rem; margin-bottom: 1rem; }
+.card-destacada { border: 1.5px solid var(--ik-teal); }
+.shadow-sm { box-shadow: none !important; }
+
+/* Tarjeta principal verde: "Valor en curso" */
+.ik-hero { background: var(--ik-teal); color: #fff; border: 0; }
+.ik-hero .ik-hero-label { font-size: .92rem; opacity: .9; }
+.ik-hero .ik-hero-monto { font-size: 2.7rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.ik-hero .ik-hero-pie { font-size: .92rem; opacity: .9; }
+
+/* ---------------------------------------------------------------- botones */
+.btn { border-radius: 999px; font-weight: 600; padding: .5rem 1.15rem; }
+.btn-sm { padding: .35rem .9rem; font-size: .85rem; }
+.btn-primary {
+    --bs-btn-bg: #11766a; --bs-btn-border-color: #11766a;
+    --bs-btn-hover-bg: #0c5d53; --bs-btn-hover-border-color: #0c5d53;
+    --bs-btn-active-bg: #0a4f47; --bs-btn-active-border-color: #0a4f47;
+    --bs-btn-disabled-bg: #11766a; --bs-btn-disabled-border-color: #11766a;
+    --bs-btn-focus-shadow-rgb: 17, 118, 106;
+}
+.btn-outline-primary {
+    --bs-btn-color: #11766a; --bs-btn-border-color: #11766a;
+    --bs-btn-hover-bg: #11766a; --bs-btn-hover-border-color: #11766a; --bs-btn-hover-color: #fff;
+    --bs-btn-active-bg: #0c5d53; --bs-btn-active-border-color: #0c5d53;
+    --bs-btn-focus-shadow-rgb: 17, 118, 106;
+}
+.btn-dark {
+    --bs-btn-bg: #1f2626; --bs-btn-border-color: #1f2626;
+    --bs-btn-hover-bg: #000; --bs-btn-hover-border-color: #000;
+}
+.btn-outline-secondary, .btn-claro {
+    --bs-btn-color: var(--ik-text); --bs-btn-bg: #fff; --bs-btn-border-color: var(--ik-border-strong);
+    --bs-btn-hover-color: var(--ik-text); --bs-btn-hover-bg: #f4f1ec; --bs-btn-hover-border-color: var(--ik-border-strong);
+    --bs-btn-active-color: var(--ik-text); --bs-btn-active-bg: #ece8e1; --bs-btn-active-border-color: var(--ik-border-strong);
+    border: 1px solid var(--bs-btn-border-color);
+}
+.btn-outline-danger {
+    --bs-btn-color: #c0392b; --bs-btn-bg: #fff; --bs-btn-border-color: #e9a59d;
+    --bs-btn-hover-bg: #c0392b; --bs-btn-hover-border-color: #c0392b; --bs-btn-hover-color: #fff;
+}
+.btn-whatsapp { display: inline-flex; align-items: center; gap: .45rem; }
+.btn-whatsapp svg { flex-shrink: 0; }
+.btn:hover { text-decoration: none; }
+
+/* ---------------------------------------------------------------- formularios */
+.form-control, .form-select { border-color: var(--ik-border-strong); border-radius: .6rem; padding: .58rem .85rem; color: var(--ik-text); }
+.form-control:focus, .form-select:focus { border-color: var(--ik-teal); box-shadow: 0 0 0 .2rem rgba(17, 118, 106, .15); }
+.form-label { font-weight: 600; font-size: .85rem; color: #4b5452; margin-bottom: .3rem; }
+.form-text { color: var(--ik-muted); font-size: .8rem; }
+.form-check-input:checked { background-color: var(--ik-teal); border-color: var(--ik-teal); }
+
+/* ---------------------------------------------------------------- etiquetas */
+.ik-chip {
+    display: inline-block; padding: .1rem .5rem; border-radius: .35rem; background: var(--ik-chip);
+    color: #4b5452; font-size: .78rem; font-weight: 500; white-space: nowrap; line-height: 1.5;
+}
+.ik-chip-ganado { background: var(--ik-green-soft); color: var(--ik-green); }
+.ik-chip-perdido { background: var(--ik-red-soft); color: var(--ik-red); }
+.ik-pill {
+    display: inline-block; padding: .14rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 600;
+    white-space: nowrap; line-height: 1.5; background: var(--ik-chip); color: #4b5452;
+}
+.ik-pill-danger { background: var(--ik-red-soft); color: var(--ik-red); }
+.ik-pill-warning { background: var(--ik-amber-soft); color: var(--ik-amber); }
+.ik-pill-teal { background: var(--ik-teal-soft); color: var(--ik-teal); }
+.ik-pill-success { background: var(--ik-green-soft); color: var(--ik-green); }
+.ik-pill-dark { background: #e7e4de; color: var(--ik-text); }
+
+/* ---------------------------------------------------------------- avatares */
+.ik-avatar {
+    width: 52px; height: 52px; border-radius: 50%; background: var(--ik-teal-soft); color: var(--ik-teal);
+    font-weight: 700; font-size: 1.05rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.ik-avatar-lg { width: 64px; height: 64px; font-size: 1.45rem; }
+.ik-avatar-sm { width: 38px; height: 38px; font-size: .85rem; }
+
+/* ---------------------------------------------------------------- inicio: tarjetas de seguimiento */
+.ik-seg { padding: 1.15rem 1.35rem; }
+.ik-seg + .ik-seg { margin-top: .75rem; }
+.ik-seg-nombre { font-weight: 700; font-size: 1.05rem; color: var(--ik-text); }
+.ik-seg-linea { color: #4b5452; font-size: .92rem; }
+.ik-seg-detalle { color: var(--ik-muted); font-size: .86rem; }
+.ik-seg-acciones { display: flex; flex-direction: column; gap: .5rem; min-width: 190px; }
+@media (max-width: 767.98px) { .ik-seg-acciones { flex-direction: row; min-width: 0; margin-top: .75rem; } .ik-seg-acciones .btn { flex: 1; } }
+
+.ik-fila { padding: .85rem 1.35rem; }
+.ik-fila + .ik-fila { margin-top: .6rem; }
+.ik-fecha-caja {
+    width: 58px; border: 1px solid var(--ik-border); border-radius: .65rem; text-align: center; padding: .3rem 0; flex-shrink: 0;
+}
+.ik-fecha-caja .dia-semana { font-size: .66rem; font-weight: 700; text-transform: uppercase; color: #4b5452; letter-spacing: .04em; }
+.ik-fecha-caja .dia { font-size: 1.3rem; font-weight: 800; line-height: 1.05; }
+
+/* ---------------------------------------------------------------- barras */
+.ik-barra { height: 6px; background: var(--ik-chip); border-radius: 999px; overflow: hidden; }
+.ik-barra > span { display: block; height: 100%; background: var(--ik-teal); border-radius: 999px; }
+.ik-dinero-fila + .ik-dinero-fila { margin-top: .95rem; }
+
+/* ---------------------------------------------------------------- ficha: pasos del embudo */
+.ik-pasos { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 2.1rem; }
+.ik-paso { display: inline-flex; align-items: center; gap: .55rem; font-weight: 500; color: var(--ik-text); }
+.ik-paso-icono {
+    width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    font-size: .72rem; font-weight: 700; color: #fff; background: #d6d1c8; flex-shrink: 0;
+}
+.ik-paso.hecho .ik-paso-icono { background: var(--ik-teal); }
+.ik-paso.actual { font-weight: 700; }
+.ik-paso.actual .ik-paso-icono { background: var(--ik-amber-strong); }
+.ik-paso.pendiente { color: #9aa09e; }
+.ik-paso.perdido .ik-paso-icono { background: var(--ik-red); }
+
+/* ---------------------------------------------------------------- ficha: historial */
+.ik-timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+.ik-timeline::before { content: ''; position: absolute; left: 7px; top: 8px; bottom: 8px; width: 1.5px; background: var(--ik-border-strong); }
+.ik-timeline li { position: relative; padding-left: 2rem; }
+.ik-timeline li + li { margin-top: 1.1rem; }
+.ik-timeline li::before {
+    content: ''; position: absolute; left: 1px; top: .38rem; width: 13px; height: 13px; border-radius: 50%;
+    background: var(--ik-teal); box-shadow: 0 0 0 3px #fff;
+}
+.ik-timeline li.entrante::before { background: var(--ik-amber-strong); }
+.ik-timeline li.perdido::before { background: var(--ik-red); }
+.ik-timeline .titulo { font-weight: 700; }
+.ik-timeline .fecha { color: var(--ik-muted); font-size: .82rem; }
+.ik-timeline .detalle { color: #4b5452; font-size: .92rem; white-space: pre-line; }
+.ik-timeline .meta { color: var(--ik-muted); font-size: .8rem; }
+
+/* ---------------------------------------------------------------- datos */
+.ik-dato + .ik-dato { margin-top: .85rem; }
+.ik-dato .valor { font-size: 1rem; color: var(--ik-text); word-break: break-word; }
+
+/* ---------------------------------------------------------------- tablas */
+.table { --bs-table-bg: transparent; --bs-table-hover-bg: #f7f4ef; margin-bottom: 0; }
+.table > thead th {
+    font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: #5c6462; font-weight: 700;
+    background: transparent !important; border-bottom-color: var(--ik-border); padding-top: .9rem; padding-bottom: .7rem;
+}
+.table td { border-color: var(--ik-border); padding-top: .8rem; padding-bottom: .8rem; vertical-align: middle; }
+.table > :not(caption) > * > * { padding-left: 1rem; padding-right: 1rem; }
+.table tbody tr:last-child td { border-bottom: 0; }
+
+/* ---------------------------------------------------------------- paginación, alertas */
+.pagination { --bs-pagination-color: var(--ik-teal); --bs-pagination-active-bg: var(--ik-teal); --bs-pagination-active-border-color: var(--ik-teal); --bs-pagination-border-radius: .6rem; }
+.alert { border-radius: .9rem; border: 0; }
+.alert-success { background: var(--ik-teal-soft); color: var(--ik-teal-dark); }
+.alert-danger { background: var(--ik-red-soft); color: var(--ik-red); }
+.modal-content { border-radius: 1rem; border: 0; }
+
+/* ---------------------------------------------------------------- login */
+.ik-login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 2rem 1rem; }
+.ik-login .card { width: 100%; max-width: 400px; }
+.min-w-0 { min-width: 0; }

@@ -142,8 +142,8 @@ class ProspectoFlujoTest extends TestCase
             ->assertSee('Carla Mendoza')
             ->assertSee('Librería Book Lovers')
             ->assertSee('Seguimiento HOY')
-            ->assertSee('Historial de contactos')
-            ->assertSee('Historial de estados')
+            ->assertSee('Historial')
+            ->assertSee('Registrar contacto realizado')
             ->assertSee('Prospecto registrado');
     }
 

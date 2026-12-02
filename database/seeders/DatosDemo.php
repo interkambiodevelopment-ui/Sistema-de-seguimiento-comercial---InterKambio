@@ -32,8 +32,12 @@ class DatosDemo
 
             return $p[$clave];
         };
+        // Cada contacto se registra "el día en que ocurrió", así el cambio de estado que provoca
+        // queda en el historial con la misma fecha que el contacto.
         $contacto = function (string $clave, array $datos, ?CarbonInterface $hoyContacto = null) use ($svc, $u, $hoy, &$p) {
-            return $svc->registrarContacto($p[$clave], $datos, $u($clave), $hoyContacto ?? $hoy);
+            $dia = $hoyContacto ?? (isset($datos['fecha']) ? $svc->fecha($datos['fecha']) : $hoy);
+
+            return $svc->registrarContacto($p[$clave], $datos, $u($clave), $dia);
         };
 
         $nuevo('libreria', 12, [

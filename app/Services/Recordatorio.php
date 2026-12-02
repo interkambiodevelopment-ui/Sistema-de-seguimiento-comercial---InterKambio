@@ -16,5 +16,12 @@ final class Recordatorio
         public readonly int $diasSinContacto,
         /** Días de atraso respecto al seguimiento (negativo = faltan días). Null si no hay fecha. */
         public readonly ?int $diasRetraso,
+        /** Resumen del último contacto del equipo (null si nunca hubo contacto). */
+        public readonly ?string $ultimoResumen = null,
     ) {}
+
+    public function nuncaContactado(): bool
+    {
+        return $this->ultimoResumen === null;
+    }
 }

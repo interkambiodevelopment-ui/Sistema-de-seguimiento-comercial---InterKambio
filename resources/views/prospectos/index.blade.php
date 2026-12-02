@@ -3,12 +3,15 @@
 @section('titulo', 'Prospectos')
 
 @section('contenido')
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h4 mb-0">Prospectos <span class="text-muted fs-6">({{ $prospectos->total() }})</span></h1>
-    <a href="{{ route('prospectos.create') }}" class="btn btn-primary">+ Nuevo prospecto</a>
+<div class="d-flex justify-content-between align-items-end mb-4">
+    <div>
+        <h1 class="ik-title">Prospectos</h1>
+        <div class="ik-subtitle mt-1">{{ $prospectos->total() }} {{ $prospectos->total() === 1 ? 'resultado' : 'resultados' }}</div>
+    </div>
+    <a href="{{ route('prospectos.exportar', request()->query()) }}" class="btn btn-claro">Exportar CSV</a>
 </div>
 
-<form method="GET" action="{{ route('prospectos.index') }}" class="card card-body shadow-sm mb-3">
+<form method="GET" action="{{ route('prospectos.index') }}" class="card card-body mb-3">
     <div class="row g-2 align-items-end">
         <div class="col-md-3">
             <label class="form-label small mb-1" for="q">Buscar</label>
@@ -46,15 +49,14 @@
         <div class="col-md-3 d-flex gap-2">
             <button class="btn btn-primary">Filtrar</button>
             <a href="{{ route('prospectos.index') }}" class="btn btn-outline-secondary">Limpiar</a>
-            <a href="{{ route('prospectos.exportar', request()->query()) }}" class="btn btn-outline-success">Exportar CSV</a>
         </div>
     </div>
 </form>
 
-<div class="card shadow-sm">
+<div class="card overflow-hidden">
     <div class="table-responsive">
         <table class="table table-hover mb-0 tabla-compacta">
-            <thead class="table-light">
+            <thead>
             <tr>
                 <th>#</th>
                 <th>Prospecto</th>
@@ -72,14 +74,19 @@
                 <tr>
                     <td class="text-muted">{{ $p->id }}</td>
                     <td>
-                        <a href="{{ route('prospectos.show', $p) }}" class="fw-semibold">{{ $p->nombre }}</a>
-                        @if ($p->empresa)<div class="small text-muted">{{ $p->empresa }}</div>@endif
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="ik-avatar ik-avatar-sm d-none d-md-inline-flex">{{ iniciales($p->nombre) }}</span>
+                            <div>
+                                <a href="{{ route('prospectos.show', $p) }}" class="fw-semibold text-reset">{{ $p->nombre }}</a>
+                                @if ($p->empresa)<div class="small text-muted">{{ $p->empresa }}</div>@endif
+                            </div>
+                        </div>
                     </td>
                     <td>{{ $p->servicio->label() }}</td>
                     <td>@include('partials.estado', ['estado' => $p->estado])</td>
                     <td class="text-end text-nowrap">{{ soles($p->valor_estimado) }}</td>
-                    <td class="text-nowrap {{ $vencido ? 'text-danger fw-semibold' : '' }}">
-                        {{ fecha_corta($p->proximo_seguimiento) }} @if ($vencido)<span class="small">(vencido)</span>@endif
+                    <td class="text-nowrap">
+                        {{ fecha_corta($p->proximo_seguimiento) }} @if ($vencido)<span class="ik-pill ik-pill-danger ms-1">vencido</span>@endif
                     </td>
                     <td>{{ $p->responsable?->name ?? 'Sin asignar' }}</td>
                     <td class="small">{{ $p->origen->label() }}</td>

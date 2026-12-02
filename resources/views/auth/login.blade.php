@@ -3,13 +3,13 @@
 @section('titulo', 'Entrar')
 
 @section('contenido')
-<div class="row justify-content-center mt-5">
-    <div class="col-sm-9 col-md-6 col-lg-4">
+<div class="ik-login">
+    <div style="width:100%; max-width:400px">
         <div class="text-center mb-4">
-            <h1 class="h3 mb-1"><b>Interkambio</b></h1>
+            <h1 class="d-inline-flex align-items-center gap-2 mb-2 fs-3 fw-bold"><span class="ik-brand-mark">i</span>Interkambio</h1>
             <div class="text-muted">Sistema de seguimiento comercial</div>
         </div>
-        <div class="card shadow-sm">
+        <div class="card">
             <div class="card-body p-4">
                 <form method="POST" action="{{ route('login.store') }}" novalidate>
                     @csrf
