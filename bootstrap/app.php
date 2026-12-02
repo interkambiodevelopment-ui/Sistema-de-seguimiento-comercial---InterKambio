@@ -31,4 +31,17 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->withErrors([$e->campo ?? 'general' => $e->getMessage()], $bolsa)
                 ->with('error', $e->getMessage());
         });
+
+        // Sesión vencida (token CSRF que ya no existe): en vez de la pantalla "419 Page Expired",
+        // volver al formulario con un aviso en español y lo escrito (sin contraseñas).
+        // (Laravel convierte TokenMismatchException en un HttpException 419 antes de llegar aquí.)
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, Request $request) {
+            if ($e->getStatusCode() !== 419 || $request->expectsJson() || $request->is('api/*')) {
+                return null;
+            }
+
+            return back()
+                ->withInput($request->except(['password', 'password_confirmation', '_token']))
+                ->with('error', 'Tu sesión expiró. Vuelve a intentarlo.');
+        });
     })->create();

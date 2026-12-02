@@ -11,6 +11,9 @@
         </div>
         <div class="card">
             <div class="card-body p-4">
+                @if (session('error'))
+                    <div class="alert alert-danger py-2 small">{{ session('error') }}</div>
+                @endif
                 <form method="POST" action="{{ route('login.store') }}" novalidate>
                     @csrf
                     <div class="mb-3">

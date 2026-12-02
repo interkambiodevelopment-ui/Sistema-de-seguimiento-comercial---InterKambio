@@ -42,4 +42,20 @@ class AuthTest extends TestCase
         $this->actingAs(User::factory()->create())->post('/logout')->assertRedirect('/login');
         $this->assertGuest();
     }
+
+    public function test_sesion_vencida_vuelve_al_login_con_aviso_en_vez_de_419(): void
+    {
+        // En pruebas Laravel no verifica el token CSRF; se simula el error que lanzaría.
+        \Illuminate\Support\Facades\Route::middleware('web')->post('/_prueba-token', function () {
+            throw new \Illuminate\Session\TokenMismatchException('CSRF token mismatch.');
+        });
+
+        $this->from('/login')->post('/_prueba-token', ['email' => 'a@b.pe', 'password' => 'secreta'])
+            ->assertRedirect('/login')
+            ->assertSessionHas('error', 'Tu sesión expiró. Vuelve a intentarlo.')
+            ->assertSessionHasInput('email', 'a@b.pe')
+            ->assertSessionMissing('_old_input.password');
+
+        $this->get('/login')->assertSee('Tu sesión expiró');
+    }
 }
