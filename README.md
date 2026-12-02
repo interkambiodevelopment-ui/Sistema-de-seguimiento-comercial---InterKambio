@@ -1,59 +1,306 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Interkambio · Sistema de seguimiento comercial
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplicación web para registrar prospectos, clasificarlos por servicio, registrar cada contacto,
+agendar el siguiente seguimiento y recibir recordatorios, para que ninguna oportunidad se pierda
+por falta de seguimiento.
 
-## About Laravel
+- **Laravel 12** (PHP 8.2 o superior) · **MySQL 8** en producción · SQLite en memoria para las pruebas
+- Vistas Blade con **Bootstrap 5 por CDN**: sin Node ni compilación de frontend
+- Zona horaria `America/Lima`, idioma español, montos en soles (S/)
+- Pensada para un **hosting compartido con cPanel**: no necesita procesos persistentes, solo un cron
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Las reglas de negocio vienen del prototipo en Python de [`referencia/`](referencia/interkambio_crm/),
+cuyas 17 pruebas están portadas a [`tests/Unit/SeguimientoServiceTest.php`](tests/Unit/SeguimientoServiceTest.php).
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Funciones
 
-## Learning Laravel
+| Requerimiento | Dónde está |
+|---|---|
+| Registrar prospectos | **+ Nuevo prospecto**: valida los datos y rechaza duplicados por correo o teléfono |
+| Clasificar por servicio | Diseño web, Tienda virtual, Catálogo con WhatsApp, Aplicación web a medida, Marketing digital, Posicionamiento SEO, Correos corporativos. Filtro en **Prospectos** y conteo en **Embudo** |
+| Registrar contactos y fechas de seguimiento | Ficha del prospecto → **Registrar contacto realizado** |
+| Recordatorios | **Inicio** (vencidos, para hoy, próximos, estancados, sin fecha), comando `seguimiento:recordatorios` y correo diario a las 8:00 |
+| Estado de cada oportunidad | Ficha: estado, situación del seguimiento, días sin contacto, días en el embudo, historiales |
+| Usuarios y responsables | Login con correo y contraseña; roles `admin` y `vendedor`; un responsable por prospecto |
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+**Permisos.** El *admin* ve y edita todo, asigna responsables, elimina prospectos y gestiona
+usuarios. El *vendedor* ve y edita sus prospectos y los que no tienen responsable. Lo que
+registra un vendedor queda a su cargo.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Toda la lógica está en [`app/Services/SeguimientoService.php`](app/Services/SeguimientoService.php),
+que usan por igual los controladores, el comando, el seeder y las pruebas.
+Diagramas y modelo de datos en [`docs/`](docs/):
+[flujo de estados](docs/flujo-estados.md) · [registro de contacto y recordatorios](docs/registro-contacto.md) · [modelo de datos](docs/modelo-datos.md).
 
-## Laravel Sponsors
+---
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Requisitos
 
-### Premium Partners
+- PHP **8.2 o superior** con las extensiones `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype` y `fileinfo` (las habituales de Laravel; para desarrollo con SQLite, `pdo_sqlite`)
+- [Composer](https://getcomposer.org/) 2
+- MySQL 8 (o MariaDB 10.6 o superior) en producción
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## Instalación local
 
-## Contributing
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Edite `.env` con los datos de su MySQL local (`DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`) y cree esa
+base vacía. Si prefiere no instalar MySQL, use SQLite:
 
-## Code of Conduct
+```bash
+# en .env:  DB_CONNECTION=sqlite   (y comente o borre las líneas DB_HOST … DB_PASSWORD)
+touch database/database.sqlite      # en Windows PowerShell:  New-Item database/database.sqlite
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Luego:
 
-## Security Vulnerabilities
+```bash
+php artisan migrate --seed   # crea las tablas y carga los datos de ejemplo
+php artisan serve            # abra http://127.0.0.1:8000
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Para volver a empezar con datos de ejemplo frescos: `php artisan migrate:fresh --seed`.
 
-## License
+### Usuarios de demostración (solo para desarrollo)
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+> ⚠️ **Solo para desarrollo.** No ejecute el seeder en producción, o elimine estos usuarios y cambie
+> las contraseñas antes de usar el sistema con datos reales.
+
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Administrador | `admin@interkambio.test` | `demo12345` |
+| Vendedor | `lucia@interkambio.test` | `demo12345` |
+| Vendedor | `martin@interkambio.test` | `demo12345` |
+
+El seeder carga 8 prospectos ficticios con fechas relativas a hoy: 2 seguimientos vencidos, 2 para
+hoy, 2 próximos, 1 ganado y 1 perdido. Lucía y Martín tienen prospectos a su cargo y uno queda sin
+asignar.
+
+---
+
+## Despliegue en un hosting con cPanel y MySQL
+
+1. **Base de datos.** En cPanel → *Bases de datos MySQL*, cree una base y un usuario, y asigne al
+   usuario todos los privilegios sobre la base. Anote los nombres: cPanel les antepone su usuario
+   (por ejemplo, `cuenta_interkambio`).
+
+2. **Subir el proyecto fuera de `public_html`**, por ejemplo a `/home/cuenta/interkambio`
+   (con Git, el *Administrador de archivos* o FTP). No suba `.env`, `node_modules` ni `database/database.sqlite`.
+
+3. **Apuntar el dominio a la carpeta `public`.** En cPanel → *Dominios*, cree o edite el subdominio
+   (por ejemplo, `seguimiento.interkambio.pe`) y ponga como raíz del documento
+   `/home/cuenta/interkambio/public`.
+   Si es el dominio principal y no puede cambiar su raíz, reemplace `public_html` por un enlace
+   simbólico a `public` (`ln -s /home/cuenta/interkambio/public /home/cuenta/public_html`, tras
+   respaldar y vaciar `public_html`).
+
+4. **PHP 8.2 o superior.** En cPanel → *Seleccionar versión de PHP* (o *MultiPHP Manager*), elija
+   8.2, 8.3 u 8.4 para ese dominio.
+
+5. **Configurar `.env`** en el servidor (copie `.env.example`):
+
+   ```dotenv
+   APP_ENV=production
+   APP_DEBUG=false
+   APP_URL=https://seguimiento.interkambio.pe
+   DB_CONNECTION=mysql
+   DB_HOST=localhost
+   DB_DATABASE=cuenta_interkambio
+   DB_USERNAME=cuenta_usuario
+   DB_PASSWORD=la-contraseña-de-mysql
+   ```
+
+   Más los datos de correo (ver [SMTP](#configuración-del-correo-smtp)).
+
+6. **Instalar y migrar** desde la *Terminal* de cPanel (o por SSH):
+
+   ```bash
+   cd ~/interkambio
+   composer install --no-dev --optimize-autoloader
+   php artisan key:generate        # solo la primera vez
+   php artisan migrate --force
+   php artisan config:cache && php artisan route:cache && php artisan view:cache
+   ```
+
+   Si su plan **no tiene terminal**: ejecute `composer install --no-dev` en su equipo y suba también
+   la carpeta `vendor`. Para crear las tablas, ejecute `php artisan migrate` en su equipo contra una
+   base MySQL local, exporte el resultado (`mysqldump` o phpMyAdmin) e impórtelo con phpMyAdmin del
+   hosting. Genere `APP_KEY` en local con `php artisan key:generate --show` y péguela en el `.env` del servidor.
+
+7. **Primer administrador.** Desde la terminal:
+
+   ```bash
+   php artisan tinker
+   >>> App\Models\User::create(['name' => 'Su nombre', 'email' => 'usted@interkambio.pe', 'password' => 'una-clave-segura', 'rol' => 'admin']);
+   ```
+
+   Luego entre al sistema y cree al resto del equipo en **Usuarios**.
+
+8. **Permisos de carpetas**: `storage/` y `bootstrap/cache/` deben poder escribirse (755 suele
+   bastar en cPanel).
+
+9. Active **HTTPS** (cPanel → *SSL/TLS Status* → AutoSSL).
+
+### Activar el cron (recordatorios automáticos)
+
+El scheduler de Laravel envía el correo de recordatorios **de lunes a viernes a las 8:00 (hora de
+Lima)**. Solo necesita una tarea cron que lo despierte cada minuto.
+
+En cPanel → **Trabajos de cron** → *Agregar nuevo trabajo de cron*:
+
+- Configuración común: **Una vez por minuto** (`* * * * *`)
+- Comando:
+
+  ```bash
+  /usr/local/bin/php /home/cuenta/interkambio/artisan schedule:run >> /dev/null 2>&1
+  ```
+
+La ruta de PHP depende del hosting. Si `php -v` en la terminal no muestra 8.2 o superior, use la
+ruta de la versión correcta, por ejemplo `/opt/cpanel/ea-php82/root/usr/bin/php`.
+
+Para comprobarlo:
+
+```bash
+php artisan schedule:list                         # debe mostrar 0 8 * * 1-5 seguimiento:recordatorios --enviar
+php artisan seguimiento:recordatorios --enviar    # envía ahora los correos del día
+```
+
+### Configuración del correo (SMTP)
+
+En **desarrollo**, `.env.example` usa `MAIL_MAILER=log`: los correos se escriben en
+`storage/logs/laravel.log` y no se envían.
+
+En **producción**, cree en cPanel → *Cuentas de correo* una cuenta como
+`seguimiento@interkambio.pe` y configure:
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_HOST=mail.interkambio.pe
+MAIL_PORT=465
+MAIL_SCHEME=smtps            # 465 = SSL. Para el puerto 587 (STARTTLS) use MAIL_SCHEME=smtp
+MAIL_USERNAME=seguimiento@interkambio.pe
+MAIL_PASSWORD=la-contraseña-del-correo
+MAIL_FROM_ADDRESS="seguimiento@interkambio.pe"
+MAIL_FROM_NAME="Interkambio Seguimiento"
+```
+
+Los datos exactos (servidor y puerto) aparecen en cPanel → *Cuentas de correo* → *Connect Devices*.
+Para que los correos no caigan en spam, verifique que SPF y DKIM estén activos en cPanel →
+*Email Deliverability*. Después de cambiar `.env`, ejecute `php artisan config:cache`.
+
+Cada responsable recibe un correo con sus vencidos, los de hoy, los próximos y los estancados.
+Los prospectos sin responsable se envían a todos los administradores. Quien no tiene pendientes
+no recibe correo.
+
+---
+
+## Comando de recordatorios
+
+```bash
+php artisan seguimiento:recordatorios                      # imprime el reporte del día
+php artisan seguimiento:recordatorios --enviar             # además envía los correos
+php artisan seguimiento:recordatorios --fecha=2026-12-10   # simula otra fecha
+php artisan seguimiento:recordatorios --dias=7             # ventana de "próximos" de 7 días
+```
+
+## Plazos configurables
+
+En [`config/seguimiento.php`](config/seguimiento.php):
+
+| Clave | Por defecto | Significado |
+|---|---|---|
+| `dias_primer_contacto` | 1 | Primer seguimiento al registrar sin fecha (mañana) |
+| `dias_seguimiento.contactado` | 3 | Tras un contacto, o al reabrir, en Contactado |
+| `dias_seguimiento.cotizacion_enviada` | 2 | Ídem para Cotización enviada |
+| `dias_seguimiento.negociacion` | 2 | Ídem para Negociación |
+| `dias_seguimiento.nuevo` | 1 | Al reabrir en Nuevo |
+| `dias_proximos` | 3 | Ventana de "próximos" (`SEGUIMIENTO_DIAS_PROXIMOS` en `.env`) |
+| `dias_estancado` | 7 | Días sin contacto para marcar como estancada (`SEGUIMIENTO_DIAS_ESTANCADO`) |
+
+---
+
+## Rutas
+
+Todas, salvo `/login`, requieren haber iniciado sesión.
+
+| Método | Ruta | Pantalla o acción |
+|---|---|---|
+| GET / POST | `/login` | Entrar |
+| POST | `/logout` | Salir |
+| GET | `/` | Inicio: cifras y recordatorios |
+| GET | `/prospectos` | Lista con búsqueda (`q`), filtros (`servicio`, `estado`, `responsable`) y paginación |
+| GET | `/prospectos/exportar` | Exportar CSV (respeta los filtros) |
+| GET | `/prospectos/nuevo` | Formulario de nuevo prospecto |
+| POST | `/prospectos` | Registrar prospecto |
+| GET | `/prospectos/{id}` | Ficha del prospecto |
+| GET | `/prospectos/{id}/editar` | Editar datos |
+| PUT | `/prospectos/{id}` | Guardar datos |
+| DELETE | `/prospectos/{id}` | Eliminar (solo admin) |
+| POST | `/prospectos/{id}/contactos` | Registrar contacto |
+| PATCH | `/prospectos/{id}/reprogramar` | Reprogramar seguimiento |
+| PATCH | `/prospectos/{id}/perdido` | Marcar como perdido (motivo obligatorio) |
+| PATCH | `/prospectos/{id}/reabrir` | Reabrir una oportunidad cerrada |
+| GET | `/embudo` | Embudo: cantidad y valor por estado, por servicio, tasa de cierre |
+| GET | `/usuarios` | Usuarios (solo admin) |
+| GET / POST | `/usuarios/nuevo`, `/usuarios` | Crear usuario |
+| GET / PUT | `/usuarios/{id}/editar`, `/usuarios/{id}` | Editar usuario |
+| DELETE | `/usuarios/{id}` | Eliminar usuario (sus prospectos quedan sin responsable) |
+| GET | `/up` | Chequeo de salud de Laravel |
+
+---
+
+## Pruebas
+
+```bash
+php artisan test
+```
+
+Se ejecutan con SQLite en memoria (configurado en `phpunit.xml`), sin necesidad de MySQL.
+
+| Archivo | Qué cubre |
+|---|---|
+| `tests/Unit/SeguimientoServiceTest.php` | Las 17 pruebas del prototipo con fecha fija 2026-12-02 |
+| `tests/Unit/SeguimientoServiceExtraTest.php` | Reprogramar, reabrir, Perdido desde un contacto, edición con duplicados, usuario en el historial |
+| `tests/Unit/EnumsYEsquemaTest.php` | Etiquetas de los enums, plazos y columnas de las tablas |
+| `tests/Feature/AuthTest.php` | Login requerido, credenciales, cerrar sesión |
+| `tests/Feature/ProspectoFlujoTest.php` | Registrar, validar, duplicado, contacto, ficha, reprogramar, perdido, reabrir, editar, CSV |
+| `tests/Feature/PermisosTest.php` | Visibilidad y edición por rol, asignación, gestión de usuarios solo admin |
+| `tests/Feature/UsuariosTest.php` | Alta, edición, baja de usuarios |
+| `tests/Feature/RecordatoriosCommandTest.php` | Reporte, `--enviar` con `Mail::fake()`, correo y programación |
+| `tests/Feature/SeederTest.php` | Datos de ejemplo |
+| `tests/Feature/PantallasTest.php` | Todas las pantallas se muestran sin errores |
+
+## Estructura
+
+```
+app/
+  Enums/                 Servicio, Origen, Medio, Estado, Rol (con etiquetas en español)
+  Services/              SeguimientoService (reglas de negocio) y Recordatorio
+  Http/Controllers/      Inicio, Prospecto, Seguimiento, Embudo, Usuario, Auth/Login
+  Http/Requests/         Validación de cada formulario
+  Policies/              ProspectoPolicy, UserPolicy
+  Console/Commands/      RecordatoriosCommand (seguimiento:recordatorios)
+  Mail/                  RecordatoriosDiarios
+config/seguimiento.php   Plazos
+database/migrations/     users (+rol), prospectos, contactos, historial_estados
+database/seeders/        DatabaseSeeder y DatosDemo (port de seed.py)
+resources/views/         Blade (Bootstrap por CDN) y correo markdown
+routes/web.php           Rutas web · routes/console.php: programación del correo diario
+docs/                    Diagramas Mermaid y modelo de datos
+referencia/              Prototipo en Python (especificación de las reglas; no se usa en producción)
+```
+
+## Respaldo y mantenimiento
+
+- **Respaldo**: copias de seguridad de cPanel o `mysqldump` periódico de la base. Toda la información está ahí.
+- **Actualizar**: subir los cambios, `composer install --no-dev`, `php artisan migrate --force` y
+  `php artisan config:cache && php artisan route:cache && php artisan view:cache`.
+- **Agregar un servicio**: agregar un `case` en `app/Enums/Servicio.php`.
+- **Seguridad**: HTTPS, `APP_DEBUG=false`, contraseñas propias (nunca las de demostración) y
+  revisar periódicamente la lista de usuarios.
