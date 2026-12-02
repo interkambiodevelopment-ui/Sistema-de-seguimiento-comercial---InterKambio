@@ -24,6 +24,7 @@ cuyas 17 pruebas están portadas a [`tests/Unit/SeguimientoServiceTest.php`](tes
 | Recordatorios | **Inicio** (vencidos, para hoy, próximos, estancados, sin fecha), comando `seguimiento:recordatorios` y correo diario a las 8:00 |
 | Estado de cada oportunidad | Ficha: estado, situación del seguimiento, días sin contacto, días en el embudo, historiales |
 | Usuarios y responsables | Login con correo y contraseña; roles `admin` y `vendedor`; un responsable por prospecto |
+| WhatsApp | Botón **WhatsApp** en la ficha: abre WhatsApp (web o app) con el número y un mensaje de seguimiento ya escrito, mediante un enlace `wa.me` (sin API ni costo). Después de escribirle, registre el contacto en la ficha |
 
 **Permisos.** El *admin* ve y edita todo, asigna responsables, elimina prospectos y gestiona
 usuarios. El *vendedor* ve y edita sus prospectos y los que no tienen responsable. Lo que
@@ -222,6 +223,8 @@ En [`config/seguimiento.php`](config/seguimiento.php):
 | `dias_seguimiento.nuevo` | 1 | Al reabrir en Nuevo |
 | `dias_proximos` | 3 | Ventana de "próximos" (`SEGUIMIENTO_DIAS_PROXIMOS` en `.env`) |
 | `dias_estancado` | 7 | Días sin contacto para marcar como estancada (`SEGUIMIENTO_DIAS_ESTANCADO`) |
+| `whatsapp_mensaje` | «Hola :nombre, le saluda :usuario de Interkambio…» | Mensaje del botón de WhatsApp (marcadores `:nombre`, `:empresa`, `:servicio`, `:usuario`) |
+| `whatsapp_codigo_pais` | 51 | Se antepone a los celulares de 9 dígitos. Los fijos no muestran el botón |
 
 ---
 
@@ -275,6 +278,7 @@ Se ejecutan con SQLite en memoria (configurado en `phpunit.xml`), sin necesidad 
 | `tests/Feature/RecordatoriosCommandTest.php` | Reporte, `--enviar` con `Mail::fake()`, correo y programación |
 | `tests/Feature/SeederTest.php` | Datos de ejemplo |
 | `tests/Feature/PantallasTest.php` | Todas las pantallas se muestran sin errores |
+| `tests/Feature/WhatsappTest.php` | Formatos de teléfono, enlace wa.me y botón en la ficha |
 
 ## Estructura
 

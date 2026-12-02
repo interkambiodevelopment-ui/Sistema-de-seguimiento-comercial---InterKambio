@@ -30,4 +30,14 @@ return [
     // Una oportunidad abierta con más de N días sin contacto se marca "estancada".
     'dias_estancado' => (int) env('SEGUIMIENTO_DIAS_ESTANCADO', 7),
 
+    /*
+    | Botón de WhatsApp en la ficha (enlace wa.me, sin API).
+    | Mensaje que se escribe por defecto; se puede editar en WhatsApp antes de enviarlo.
+    | Marcadores: :nombre, :empresa, :servicio, :usuario
+    */
+    'whatsapp_mensaje' => 'Hola :nombre, le saluda :usuario de Interkambio. Le escribo para dar seguimiento a su consulta sobre :servicio.',
+
+    // Código de país que se antepone a los celulares de 9 dígitos (Perú).
+    'whatsapp_codigo_pais' => '51',
+
 ];
