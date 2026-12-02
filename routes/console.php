@@ -1,8 +1,13 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+/*
+| Recordatorios diarios por correo: lunes a viernes a las 8:00 (hora de Lima).
+| En el hosting basta con un cron cada minuto:  * * * * * php /ruta/al/proyecto/artisan schedule:run
+*/
+Schedule::command('seguimiento:recordatorios --enviar')
+    ->weekdays()
+    ->at('08:00')
+    ->timezone('America/Lima')
+    ->withoutOverlapping();
