@@ -91,6 +91,40 @@ class SeguimientoService
     // ------------------------------------------------------------ 1. registrar
 
     /**
+     * Busca un prospecto con el mismo correo (sin distinguir mayúsculas) o el mismo teléfono
+     * (últimos 9 dígitos).
+     *
+     * @return array{0: Prospecto, 1: 'email'|'telefono'}|null
+     */
+    public function buscarDuplicado(?string $email, ?string $telefono, ?int $excluirId = null): ?array
+    {
+        $email = trim((string) $email);
+        if ($email !== '') {
+            $dup = Prospecto::query()
+                ->whereRaw('LOWER(email) = ?', [mb_strtolower($email)])
+                ->when($excluirId, fn (Builder $q) => $q->where('id', '!=', $excluirId))
+                ->first();
+            if ($dup) {
+                return [$dup, 'email'];
+            }
+        }
+        $tel = self::normalizarTelefono($telefono);
+        if ($tel !== '') {
+            $candidatos = Prospecto::query()
+                ->whereNotNull('telefono')->where('telefono', '!=', '')
+                ->when($excluirId, fn (Builder $q) => $q->where('id', '!=', $excluirId))
+                ->get();
+            foreach ($candidatos as $c) {
+                if (self::normalizarTelefono($c->telefono) === $tel) {
+                    return [$c, 'telefono'];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Valida y normaliza los datos de un prospecto (registro o edición).
      *
      * @return array<string, mixed>
@@ -138,26 +172,10 @@ class SeguimientoService
         }
 
         // Duplicados por correo (sin distinguir mayúsculas) o teléfono (últimos 9 dígitos)
-        if ($email !== '') {
-            $dup = Prospecto::query()
-                ->whereRaw('LOWER(email) = ?', [mb_strtolower($email)])
-                ->when($excluirId, fn (Builder $q) => $q->where('id', '!=', $excluirId))
-                ->first(['id', 'nombre']);
-            if ($dup) {
-                throw new ReglaNegocioException("Ya existe un prospecto con ese correo (#{$dup->id} {$dup->nombre})", 'email');
-            }
-        }
-        $tel = self::normalizarTelefono($telefono);
-        if ($tel !== '') {
-            $candidatos = Prospecto::query()
-                ->whereNotNull('telefono')->where('telefono', '!=', '')
-                ->when($excluirId, fn (Builder $q) => $q->where('id', '!=', $excluirId))
-                ->get(['id', 'nombre', 'telefono']);
-            foreach ($candidatos as $c) {
-                if (self::normalizarTelefono($c->telefono) === $tel) {
-                    throw new ReglaNegocioException("Ya existe un prospecto con ese teléfono (#{$c->id} {$c->nombre})", 'telefono');
-                }
-            }
+        if ($dup = $this->buscarDuplicado($email, $telefono, $excluirId)) {
+            [$existente, $campo] = $dup;
+            $texto = $campo === 'email' ? 'correo' : 'teléfono';
+            throw new ReglaNegocioException("Ya existe un prospecto con ese {$texto} (#{$existente->id} {$existente->nombre})", $campo);
         }
 
         return [
@@ -248,8 +266,8 @@ class SeguimientoService
 
         $medioValor = $datos['medio'] ?? null;
         $medio = $medioValor instanceof Medio ? $medioValor : Medio::tryFrom((string) $medioValor);
-        if (! $medio) {
-            throw new ReglaNegocioException("Medio no válido: '{$medioValor}'", 'medio');
+        if (! $medio || $medio->esEntrante()) {   // "Formulario web" solo lo registra la integración
+            throw new ReglaNegocioException("Medio no válido: '".($medio?->label() ?? $medioValor)."'", 'medio');
         }
         $resumen = trim((string) ($datos['resumen'] ?? ''));
         if ($resumen === '') {
@@ -375,6 +393,42 @@ class SeguimientoService
         $p->save();
     }
 
+    /**
+     * Registra un mensaje que el cliente envió por el formulario web (no es un contacto del equipo):
+     * queda en el historial de contactos con medio "Formulario web", no cambia el estado y, si la
+     * oportunidad está abierta, adelanta el próximo seguimiento a mañana cuando estaba más lejos
+     * (o no tenía fecha). En una oportunidad cerrada solo queda registrado.
+     */
+    public function registrarMensajeEntrante(Prospecto $p, string $texto, CarbonInterface|string|null $hoy = null): Contacto
+    {
+        $hoy = $this->hoy($hoy);
+        $p->refresh();
+        $texto = trim($texto);
+        if ($texto === '') {
+            throw new ReglaNegocioException('El mensaje está vacío', 'mensaje');
+        }
+
+        return DB::transaction(function () use ($p, $texto, $hoy) {
+            $c = Contacto::create([
+                'prospecto_id' => $p->id,
+                'user_id' => null,
+                'fecha' => $hoy->toDateString(),
+                'medio' => Medio::FormularioWeb,
+                'resumen' => $texto,
+                'proximo_seguimiento' => null,
+            ]);
+            if ($p->estado->esAbierto()) {
+                $manana = $hoy->addDays((int) config('seguimiento.dias_primer_contacto', 1));
+                if (! $p->proximo_seguimiento || $p->proximo_seguimiento->gt($manana)) {
+                    $p->proximo_seguimiento = $manana->toDateString();
+                    $p->save();
+                }
+            }
+
+            return $c;
+        });
+    }
+
     // ------------------------------------------------------------ 3. recordatorios
 
     /**
@@ -397,7 +451,8 @@ class SeguimientoService
         $filas = ($consulta ?? Prospecto::query())
             ->abiertos()
             ->with('responsable')
-            ->withMax('contactos', 'fecha')
+            // los mensajes entrantes del cliente no cuentan como contacto del equipo
+            ->withMax(['contactos' => fn ($q) => $q->where('medio', '!=', Medio::FormularioWeb->value)], 'fecha')
             ->orderBy('proximo_seguimiento')
             ->orderByDesc('valor_estimado')
             ->orderBy('id')
@@ -446,7 +501,9 @@ class SeguimientoService
         $contactos = $p->contactos()->with('usuario')->orderByDesc('fecha')->orderByDesc('id')->get();
         $historial = $p->historial()->with('usuario')->orderByDesc('id')->get();
         $creado = CarbonImmutable::instance($p->created_at)->startOfDay();
-        $ult = $contactos->isNotEmpty() ? CarbonImmutable::instance($contactos->first()->fecha)->startOfDay() : $creado;
+        // Contactos del equipo (los mensajes entrantes del cliente se listan pero no cuentan)
+        $delEquipo = $contactos->reject(fn (Contacto $c) => $c->medio->esEntrante())->values();
+        $ult = $delEquipo->isNotEmpty() ? CarbonImmutable::instance($delEquipo->first()->fecha)->startOfDay() : $creado;
 
         if ($p->estaCerrado()) {
             $situacion = $p->estado->label();
@@ -465,7 +522,7 @@ class SeguimientoService
             'prospecto' => $p,
             'contactos' => $contactos,
             'historial' => $historial,
-            'total_contactos' => $contactos->count(),
+            'total_contactos' => $delEquipo->count(),
             'ultimo_contacto' => $ult,
             'dias_sin_contacto' => $this->dias($ult, $hoy),
             'dias_en_embudo' => $this->dias($creado, $hoy),

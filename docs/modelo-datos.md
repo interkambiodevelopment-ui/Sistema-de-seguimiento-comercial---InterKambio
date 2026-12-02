@@ -91,8 +91,12 @@ En la base se guarda el valor (columna izquierda) y en pantalla se muestra la et
 | `cotizacion_enviada` | Cotización enviada | | `llamada` | Llamada | | `correo` | Correo |
 | `negociacion` | Negociación | | `correo` | Correo | | `reunion` | Reunión |
 | `ganado` | Ganado | | `redes_sociales` | Redes sociales | | `videollamada` | Videollamada |
-| `perdido` | Perdido | | `referido` | Referido | | | |
+| `perdido` | Perdido | | `referido` | Referido | | `formulario_web` | Formulario web ¹ |
 | | | | `otro` | Otro | | | |
+
+¹ Lo registra solo la integración con el formulario de interkambio.pe: es un mensaje del cliente,
+no un contacto del equipo. No aparece en el formulario de contacto, no cambia el estado y no
+cuenta para los «días sin contacto». Ver [integracion-formulario.md](integracion-formulario.md).
 
 Agregar un servicio nuevo es agregar un `case` al enum `App\Enums\Servicio`, sin migración.
 

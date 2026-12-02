@@ -40,4 +40,15 @@ return [
     // Código de país que se antepone a los celulares de 9 dígitos (Perú).
     'whatsapp_codigo_pais' => '51',
 
+    /*
+    | Integración con el formulario de contacto de interkambio.pe (POST /api/formulario).
+    | Sin token configurado, la integración está desactivada (responde 503).
+    | Genere un token largo y aleatorio:  php -r "echo bin2hex(random_bytes(24)), PHP_EOL;"
+    */
+    'formulario_web' => [
+        'token' => env('FORMULARIO_WEB_TOKEN'),
+        // Servicio que se asigna cuando el formulario no indica uno válido (valor del enum Servicio).
+        'servicio_defecto' => env('FORMULARIO_WEB_SERVICIO', 'diseno_web'),
+    ],
+
 ];

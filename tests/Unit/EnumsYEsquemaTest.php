@@ -22,7 +22,7 @@ class EnumsYEsquemaTest extends TestCase
         ], array_values(Servicio::opciones()));
         $this->assertSame(['WhatsApp', 'Formulario web', 'Llamada', 'Correo', 'Redes sociales', 'Referido', 'Otro'],
             array_values(Origen::opciones()));
-        $this->assertSame(['WhatsApp', 'Llamada', 'Correo', 'Reunión', 'Videollamada'], array_values(Medio::opciones()));
+        $this->assertSame(['WhatsApp', 'Llamada', 'Correo', 'Reunión', 'Videollamada'], array_values(Medio::opcionesManuales()));
         $this->assertSame(['Nuevo', 'Contactado', 'Cotización enviada', 'Negociación', 'Ganado', 'Perdido'],
             array_values(Estado::opciones()));
     }

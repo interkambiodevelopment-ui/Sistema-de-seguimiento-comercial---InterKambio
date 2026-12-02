@@ -182,7 +182,7 @@
                                 <div class="col-sm-4">
                                     <label class="form-label small mb-1" for="c_medio">Medio</label>
                                     <select id="c_medio" name="medio" class="form-select @if ($errors->contacto->has('medio')) is-invalid @endif">
-                                        @foreach (App\Enums\Medio::opciones() as $valor => $etiqueta)
+                                        @foreach (App\Enums\Medio::opcionesManuales() as $valor => $etiqueta)
                                             <option value="{{ $valor }}" @selected($old('contacto', 'medio') === $valor)>{{ $etiqueta }}</option>
                                         @endforeach
                                     </select>
@@ -228,18 +228,21 @@
         @endcan
 
         <div class="card shadow-sm mb-3">
-            <div class="card-header"><strong>Historial de contactos</strong> <span class="text-muted">({{ $total_contactos }})</span></div>
+            <div class="card-header"><strong>Historial de contactos</strong> <span class="text-muted">({{ $contactos->count() }})</span></div>
             @if ($contactos->isEmpty())
                 <div class="card-body text-muted small">Aún no hay contactos registrados.</div>
             @else
                 <ul class="list-group list-group-flush">
                     @foreach ($contactos as $c)
-                        <li class="list-group-item">
+                        <li class="list-group-item @if ($c->medio->esEntrante()) bg-warning-subtle @endif">
                             <div class="d-flex justify-content-between small">
-                                <span><strong>{{ fecha_corta($c->fecha) }}</strong> · {{ $c->medio->label() }}</span>
+                                <span>
+                                    <strong>{{ fecha_corta($c->fecha) }}</strong> · {{ $c->medio->label() }}
+                                    @if ($c->medio->esEntrante())<span class="badge text-bg-warning ms-1">Mensaje del cliente</span>@endif
+                                </span>
                                 <span class="text-muted">
                                     @if ($c->proximo_seguimiento) Siguiente: {{ fecha_corta($c->proximo_seguimiento) }} · @endif
-                                    {{ $c->usuario?->name ?? '—' }}
+                                    {{ $c->medio->esEntrante() ? 'Cliente (web)' : ($c->usuario?->name ?? '—') }}
                                 </span>
                             </div>
                             <div class="text-pre">{{ $c->resumen }}</div>

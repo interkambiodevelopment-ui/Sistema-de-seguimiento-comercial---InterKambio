@@ -25,6 +25,7 @@ cuyas 17 pruebas están portadas a [`tests/Unit/SeguimientoServiceTest.php`](tes
 | Estado de cada oportunidad | Ficha: estado, situación del seguimiento, días sin contacto, días en el embudo, historiales |
 | Usuarios y responsables | Login con correo y contraseña; roles `admin` y `vendedor`; un responsable por prospecto |
 | WhatsApp | Botón **WhatsApp** en la ficha: abre WhatsApp (web o app) con el número y un mensaje de seguimiento ya escrito, mediante un enlace `wa.me` (sin API ni costo). Después de escribirle, registre el contacto en la ficha |
+| Formulario de interkambio.pe | `POST /api/formulario` (con token) recibe cada mensaje del formulario «Contáctanos». Persona nueva → prospecto «Formulario web», asignado por turnos entre vendedores. Persona que ya existe → «mensaje del cliente» en su ficha, sin cambiar el estado. Aviso por correo al responsable y a los admin. Ver [integración del formulario](#integración-con-el-formulario-de-interkambiope) |
 
 **Permisos.** El *admin* ve y edita todo, asigna responsables, elimina prospectos y gestiona
 usuarios. El *vendedor* ve y edita sus prospectos y los que no tienen responsable. Lo que
@@ -33,7 +34,7 @@ registra un vendedor queda a su cargo.
 Toda la lógica está en [`app/Services/SeguimientoService.php`](app/Services/SeguimientoService.php),
 que usan por igual los controladores, el comando, el seeder y las pruebas.
 Diagramas y modelo de datos en [`docs/`](docs/):
-[flujo de estados](docs/flujo-estados.md) · [registro de contacto y recordatorios](docs/registro-contacto.md) · [modelo de datos](docs/modelo-datos.md).
+[flujo de estados](docs/flujo-estados.md) · [registro de contacto y recordatorios](docs/registro-contacto.md) · [modelo de datos](docs/modelo-datos.md) · [integración del formulario web](docs/integracion-formulario.md).
 
 ---
 
@@ -201,6 +202,34 @@ no recibe correo.
 
 ---
 
+## Integración con el formulario de interkambio.pe
+
+El formulario «Contáctanos» del sitio (WordPress + Contact Form 7) puede enviar cada mensaje
+al sistema. Del lado del sistema solo hay que activar un token:
+
+```bash
+php -r "echo bin2hex(random_bytes(24)), PHP_EOL;"   # genera un token aleatorio
+```
+
+Póngalo en `.env` como `FORMULARIO_WEB_TOKEN=...`, ejecute `php artisan config:cache` y entregue
+al administrador del WordPress el token (por un canal privado) junto con
+[docs/integracion-formulario.md](docs/integracion-formulario.md), que explica cómo conectarlo.
+Mientras no haya token, la ruta responde 503 y el sistema funciona igual que siempre.
+
+Qué hace con cada mensaje:
+
+- **Persona nueva** (correo o teléfono no registrados): crea el prospecto con origen «Formulario
+  web», estado Nuevo y seguimiento para mañana. El asunto y el mensaje van a las notas. Si no
+  indica un servicio válido, usa el servicio por defecto y anota «Servicio por confirmar». El
+  responsable se asigna **por turnos entre los vendedores**; si no hay vendedores, queda sin asignar.
+- **Persona que ya existe**: registra el mensaje en su ficha como «Mensaje del cliente» (medio
+  «Formulario web»). No cambia el estado y adelanta el seguimiento a mañana si estaba más lejos.
+  Si la oportunidad está cerrada, no se reabre: solo queda registrado y se avisa.
+- En ambos casos envía un **correo inmediato** al responsable y a los administradores.
+
+Los mensajes del cliente no cuentan como contacto del equipo: no reinician los «días sin
+contacto» ni sacan la oportunidad de estancadas.
+
 ## Comando de recordatorios
 
 ```bash
@@ -225,12 +254,14 @@ En [`config/seguimiento.php`](config/seguimiento.php):
 | `dias_estancado` | 7 | Días sin contacto para marcar como estancada (`SEGUIMIENTO_DIAS_ESTANCADO`) |
 | `whatsapp_mensaje` | «Hola :nombre, le saluda :usuario de Interkambio…» | Mensaje del botón de WhatsApp (marcadores `:nombre`, `:empresa`, `:servicio`, `:usuario`) |
 | `whatsapp_codigo_pais` | 51 | Se antepone a los celulares de 9 dígitos. Los fijos no muestran el botón |
+| `formulario_web.token` | (vacío) | Token de la integración con el formulario (`FORMULARIO_WEB_TOKEN`). Vacío = desactivada |
+| `formulario_web.servicio_defecto` | `diseno_web` | Servicio cuando el formulario no indica uno válido (`FORMULARIO_WEB_SERVICIO`) |
 
 ---
 
 ## Rutas
 
-Todas, salvo `/login`, requieren haber iniciado sesión.
+Todas, salvo `/login` y `/api/formulario` (que usa token), requieren haber iniciado sesión.
 
 | Método | Ruta | Pantalla o acción |
 |---|---|---|
@@ -254,6 +285,7 @@ Todas, salvo `/login`, requieren haber iniciado sesión.
 | GET / POST | `/usuarios/nuevo`, `/usuarios` | Crear usuario |
 | GET / PUT | `/usuarios/{id}/editar`, `/usuarios/{id}` | Editar usuario |
 | DELETE | `/usuarios/{id}` | Eliminar usuario (sus prospectos quedan sin responsable) |
+| POST | `/api/formulario` | Recepción del formulario de interkambio.pe (token, sin sesión; máx. 30 por minuto) |
 | GET | `/up` | Chequeo de salud de Laravel |
 
 ---
@@ -279,6 +311,7 @@ Se ejecutan con SQLite en memoria (configurado en `phpunit.xml`), sin necesidad 
 | `tests/Feature/SeederTest.php` | Datos de ejemplo |
 | `tests/Feature/PantallasTest.php` | Todas las pantallas se muestran sin errores |
 | `tests/Feature/WhatsappTest.php` | Formatos de teléfono, enlace wa.me y botón en la ficha |
+| `tests/Feature/FormularioWebTest.php` | Token, campos de Contact Form 7, servicio, reparto por turnos, duplicados, avisos, codificación |
 
 ## Estructura
 

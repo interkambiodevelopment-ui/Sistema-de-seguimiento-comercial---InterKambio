@@ -21,7 +21,7 @@ class StoreContactoRequest extends FormRequest
         $permitidos = array_map(fn (Estado $e) => $e->value, [...Estado::abiertos(), Estado::Ganado]);
 
         return [
-            'medio' => ['required', Rule::enum(Medio::class)],
+            'medio' => ['required', Rule::in(array_keys(Medio::opcionesManuales()))],
             'resumen' => ['required', 'string', 'max:5000'],
             'fecha' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'proximo_seguimiento' => ['nullable', 'date_format:Y-m-d'],
