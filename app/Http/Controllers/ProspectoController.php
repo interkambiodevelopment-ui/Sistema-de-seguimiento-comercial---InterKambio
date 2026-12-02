@@ -1,0 +1,122 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\StoreProspectoRequest;
+use App\Http\Requests\UpdateProspectoRequest;
+use App\Models\Prospecto;
+use App\Models\User;
+use App\Services\SeguimientoService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class ProspectoController extends Controller
+{
+    public function __construct(private SeguimientoService $svc) {}
+
+    /** Filtros admitidos en la lista y en la exportación. */
+    private function filtros(Request $request): array
+    {
+        return [
+            'texto' => trim((string) $request->query('q', '')),
+            'servicio' => (string) $request->query('servicio', ''),
+            'estado' => (string) $request->query('estado', ''),
+            'responsable' => (string) $request->query('responsable', ''),
+        ];
+    }
+
+    public function index(Request $request): View
+    {
+        $filtros = $this->filtros($request);
+
+        return view('prospectos.index', [
+            'prospectos' => $this->svc->listar($filtros, $request->user())->paginate(20)->withQueryString(),
+            'filtros' => $filtros,
+            'usuarios' => User::orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    public function exportar(Request $request): StreamedResponse
+    {
+        $consulta = $this->svc->listar($this->filtros($request), $request->user());
+        $nombre = 'prospectos-'.now()->format('Y-m-d').'.csv';
+
+        return response()->streamDownload(function () use ($consulta) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // BOM para que Excel lea bien las tildes
+            fputcsv($out, ['ID', 'Nombre', 'Empresa', 'Teléfono', 'Correo', 'Servicio', 'Origen', 'Valor estimado (S/)',
+                'Estado', 'Próximo seguimiento', 'Responsable', 'Motivo de pérdida', 'Registrado']);
+            foreach ($consulta->lazy(200) as $p) {
+                fputcsv($out, [
+                    $p->id, $p->nombre, $p->empresa, $p->telefono, $p->email, $p->servicio->label(), $p->origen->label(),
+                    number_format((float) $p->valor_estimado, 2, '.', ''), $p->estado->label(),
+                    $p->proximo_seguimiento?->toDateString(), $p->responsable?->name, $p->motivo_perdida,
+                    $p->created_at?->toDateString(),
+                ]);
+            }
+            fclose($out);
+        }, $nombre, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function create(Request $request): View
+    {
+        return view('prospectos.create', [
+            'usuarios' => User::orderBy('name')->get(['id', 'name']),
+            'puedeAsignar' => $request->user()->can('asignar', Prospecto::class),
+        ]);
+    }
+
+    public function store(StoreProspectoRequest $request): RedirectResponse
+    {
+        $user = $request->user();
+        $datos = $request->validated();
+        // El vendedor queda como responsable de lo que registra; el admin elige (o deja sin asignar).
+        $datos['responsable_id'] = $user->can('asignar', Prospecto::class) ? ($datos['responsable_id'] ?? null) : $user->id;
+
+        $p = $this->svc->crearProspecto($datos, $user);
+
+        return redirect()->route('prospectos.show', $p)->with('ok', "Prospecto #{$p->id} {$p->nombre} registrado.");
+    }
+
+    public function show(Prospecto $prospecto): View
+    {
+        $this->authorize('view', $prospecto);
+
+        return view('prospectos.show', $this->svc->consultar($prospecto));
+    }
+
+    public function edit(Request $request, Prospecto $prospecto): View
+    {
+        $this->authorize('update', $prospecto);
+
+        return view('prospectos.edit', [
+            'prospecto' => $prospecto,
+            'usuarios' => User::orderBy('name')->get(['id', 'name']),
+            'puedeAsignar' => $request->user()->can('asignar', Prospecto::class),
+        ]);
+    }
+
+    public function update(UpdateProspectoRequest $request, Prospecto $prospecto): RedirectResponse
+    {
+        $datos = $request->validated();
+        if (! $request->user()->can('asignar', Prospecto::class)) {
+            unset($datos['responsable_id']);
+        } else {
+            $datos['responsable_id'] = $datos['responsable_id'] ?? null;
+        }
+        $this->svc->actualizarProspecto($prospecto, $datos);
+
+        return redirect()->route('prospectos.show', $prospecto)->with('ok', 'Datos del prospecto actualizados.');
+    }
+
+    public function destroy(Prospecto $prospecto): RedirectResponse
+    {
+        $this->authorize('delete', $prospecto);
+        $nombre = $prospecto->nombre;
+        $this->svc->eliminarProspecto($prospecto);
+
+        return redirect()->route('prospectos.index')->with('ok', "Prospecto {$nombre} eliminado.");
+    }
+}
