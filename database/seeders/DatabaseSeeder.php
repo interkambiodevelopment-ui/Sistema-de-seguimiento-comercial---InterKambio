@@ -2,24 +2,49 @@
 
 namespace Database\Seeders;
 
+use App\Enums\Rol;
+use App\Models\Prospecto;
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Services\SeguimientoService;
 use Illuminate\Database\Seeder;
 
+/**
+ * Datos de demostración: SOLO PARA DESARROLLO.
+ * Crea un administrador, dos vendedores y los 8 prospectos de ejemplo con fechas relativas a hoy.
+ * Las contraseñas de demostración están en el README; cámbielas o elimine estos usuarios en producción.
+ */
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
+    public const CLAVE_DEMO = 'demo12345';
 
-    /**
-     * Seed the application's database.
-     */
-    public function run(): void
+    public function run(SeguimientoService $svc): void
     {
-        // User::factory(10)->create();
+        $admin = $this->usuario('Administrador', 'admin@interkambio.test', Rol::Admin);
+        $lucia = $this->usuario('Lucía Ramos', 'lucia@interkambio.test', Rol::Vendedor);
+        $martin = $this->usuario('Martín Flores', 'martin@interkambio.test', Rol::Vendedor);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        if (Prospecto::exists()) {
+            $this->command?->warn('Ya hay prospectos en la base de datos; no se cargan los de ejemplo.');
+
+            return;
+        }
+
+        // "consultora" queda sin responsable: la ven todos y su recordatorio va a los admin.
+        DatosDemo::cargar($svc, null, [
+            'libreria' => $lucia, 'uniformes' => $lucia, 'energia' => $lucia, 'ganado' => $lucia,
+            'importadora' => $martin, 'perdido' => $martin, 'correos' => $martin,
+        ]);
+
+        $this->command?->info("Datos de ejemplo cargados. Admin: {$admin->email} · contraseña de demo: ".self::CLAVE_DEMO);
+    }
+
+    private function usuario(string $nombre, string $email, Rol $rol): User
+    {
+        return User::firstOrCreate(['email' => $email], [
+            'name' => $nombre,
+            'rol' => $rol,
+            'password' => self::CLAVE_DEMO,
+            'email_verified_at' => now(),
         ]);
     }
 }
