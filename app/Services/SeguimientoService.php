@@ -1,0 +1,537 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\Estado;
+use App\Enums\Medio;
+use App\Enums\Origen;
+use App\Enums\Servicio;
+use App\Exceptions\ReglaNegocioException;
+use App\Models\Contacto;
+use App\Models\HistorialEstado;
+use App\Models\Prospecto;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * Reglas de negocio del seguimiento comercial de Interkambio.
+ *
+ * Todos los métodos aceptan $hoy (fecha) para poder probarse con fechas fijas;
+ * si no se indica, se usa la fecha actual en America/Lima.
+ * Los errores de negocio se lanzan como ReglaNegocioException con el mensaje en español.
+ */
+class SeguimientoService
+{
+    // ------------------------------------------------------------ utilidades
+
+    /** Normaliza "hoy" a un CarbonImmutable al inicio del día. */
+    public function hoy(CarbonInterface|string|null $hoy = null): CarbonImmutable
+    {
+        return $hoy === null
+            ? CarbonImmutable::now()->startOfDay()
+            : $this->fecha($hoy, 'fecha de hoy');
+    }
+
+    /** Acepta una fecha Carbon o 'AAAA-MM-DD' y devuelve CarbonImmutable al inicio del día. */
+    public function fecha(CarbonInterface|string $valor, string $nombre = 'fecha', ?string $campo = null): CarbonImmutable
+    {
+        if ($valor instanceof CarbonInterface) {
+            return CarbonImmutable::instance($valor)->startOfDay();
+        }
+        $texto = trim($valor);
+        try {
+            $f = CarbonImmutable::createFromFormat('!Y-m-d', $texto);
+        } catch (Throwable) {
+            $f = false;
+        }
+        if (! $f || $f->format('Y-m-d') !== $texto) {
+            throw new ReglaNegocioException("La {$nombre} no es válida: '{$valor}' (use AAAA-MM-DD)", $campo);
+        }
+
+        return $f;
+    }
+
+    /** Últimos 9 dígitos del teléfono (formato Perú): "+51 987 654 321" = "987654321". */
+    public static function normalizarTelefono(?string $telefono): string
+    {
+        return substr(preg_replace('/\D/', '', $telefono ?? ''), -9);
+    }
+
+    /** Días enteros desde $desde hasta $hasta (positivo si $hasta es posterior). */
+    private function dias(CarbonInterface $desde, CarbonInterface $hasta): int
+    {
+        return (int) round($desde->copy()->startOfDay()->diffInDays($hasta->copy()->startOfDay(), false));
+    }
+
+    private function estado(Estado|string $valor, string $campo = 'estado'): Estado
+    {
+        if ($valor instanceof Estado) {
+            return $valor;
+        }
+
+        return Estado::tryFrom($valor) ?? throw new ReglaNegocioException("Estado no válido: '{$valor}'", $campo);
+    }
+
+    private function registrarHistorial(Prospecto $p, ?Estado $anterior, Estado $nuevo, ?string $nota, ?User $usuario, CarbonImmutable $fecha): void
+    {
+        HistorialEstado::create([
+            'prospecto_id' => $p->id,
+            'user_id' => $usuario?->id,
+            'fecha' => $fecha->toDateString(),
+            'estado_anterior' => $anterior?->value,
+            'estado_nuevo' => $nuevo->value,
+            'nota' => $nota !== null && $nota !== '' ? $nota : null,
+        ]);
+    }
+
+    // ------------------------------------------------------------ 1. registrar
+
+    /**
+     * Valida y normaliza los datos de un prospecto (registro o edición).
+     *
+     * @return array<string, mixed>
+     */
+    private function validarDatosProspecto(array $datos, ?int $excluirId = null): array
+    {
+        $nombre = trim((string) ($datos['nombre'] ?? ''));
+        if ($nombre === '') {
+            throw new ReglaNegocioException('El nombre es obligatorio', 'nombre');
+        }
+
+        $servicioValor = $datos['servicio'] ?? null;
+        $servicio = $servicioValor instanceof Servicio ? $servicioValor : Servicio::tryFrom((string) $servicioValor);
+        if (! $servicio) {
+            throw new ReglaNegocioException("Servicio no válido: '{$servicioValor}'", 'servicio');
+        }
+
+        $origenValor = $datos['origen'] ?? null;
+        $origen = $origenValor instanceof Origen ? $origenValor
+            : (($origenValor === null || $origenValor === '') ? Origen::Otro : Origen::tryFrom((string) $origenValor));
+        if (! $origen) {
+            throw new ReglaNegocioException("Origen no válido: '{$origenValor}'", 'origen');
+        }
+
+        $telefono = trim((string) ($datos['telefono'] ?? ''));
+        $email = trim((string) ($datos['email'] ?? ''));
+        if ($telefono === '' && $email === '') {
+            throw new ReglaNegocioException('Debe indicar al menos un teléfono o un correo', 'telefono');
+        }
+        if ($email !== '' && ! preg_match('/^[^@\s]+@[^@\s]+\.[^@\s]+$/', $email)) {
+            throw new ReglaNegocioException("Correo inválido: '{$email}'", 'email');
+        }
+
+        $valorBruto = $datos['valor_estimado'] ?? 0;
+        $valorBruto = is_string($valorBruto) ? trim($valorBruto) : $valorBruto;
+        if ($valorBruto === '' || $valorBruto === null) {
+            $valorBruto = 0;
+        }
+        if (! is_numeric($valorBruto)) {
+            throw new ReglaNegocioException('El valor estimado debe ser numérico', 'valor_estimado');
+        }
+        $valor = (float) $valorBruto;
+        if ($valor < 0) {
+            throw new ReglaNegocioException('El valor estimado no puede ser negativo', 'valor_estimado');
+        }
+
+        // Duplicados por correo (sin distinguir mayúsculas) o teléfono (últimos 9 dígitos)
+        if ($email !== '') {
+            $dup = Prospecto::query()
+                ->whereRaw('LOWER(email) = ?', [mb_strtolower($email)])
+                ->when($excluirId, fn (Builder $q) => $q->where('id', '!=', $excluirId))
+                ->first(['id', 'nombre']);
+            if ($dup) {
+                throw new ReglaNegocioException("Ya existe un prospecto con ese correo (#{$dup->id} {$dup->nombre})", 'email');
+            }
+        }
+        $tel = self::normalizarTelefono($telefono);
+        if ($tel !== '') {
+            $candidatos = Prospecto::query()
+                ->whereNotNull('telefono')->where('telefono', '!=', '')
+                ->when($excluirId, fn (Builder $q) => $q->where('id', '!=', $excluirId))
+                ->get(['id', 'nombre', 'telefono']);
+            foreach ($candidatos as $c) {
+                if (self::normalizarTelefono($c->telefono) === $tel) {
+                    throw new ReglaNegocioException("Ya existe un prospecto con ese teléfono (#{$c->id} {$c->nombre})", 'telefono');
+                }
+            }
+        }
+
+        return [
+            'nombre' => $nombre,
+            'empresa' => trim((string) ($datos['empresa'] ?? '')) ?: null,
+            'telefono' => $telefono ?: null,
+            'email' => $email ?: null,
+            'servicio' => $servicio,
+            'origen' => $origen,
+            'valor_estimado' => $valor,
+            'notas' => trim((string) ($datos['notas'] ?? '')) ?: null,
+        ];
+    }
+
+    /**
+     * Registra un prospecto nuevo en estado Nuevo con su primer seguimiento.
+     *
+     * $datos: nombre, servicio, empresa, telefono, email, origen, valor_estimado, notas,
+     *         proximo_seguimiento (AAAA-MM-DD, opcional; por defecto mañana), responsable_id.
+     */
+    public function crearProspecto(array $datos, ?User $usuario = null, CarbonInterface|string|null $hoy = null): Prospecto
+    {
+        $hoy = $this->hoy($hoy);
+        $limpio = $this->validarDatosProspecto($datos);
+
+        $segValor = $datos['proximo_seguimiento'] ?? null;
+        $seg = ($segValor !== null && $segValor !== '')
+            ? $this->fecha($segValor, 'fecha de seguimiento', 'proximo_seguimiento')
+            : $hoy->addDays((int) config('seguimiento.dias_primer_contacto', 1));
+        if ($seg->lt($hoy)) {
+            throw new ReglaNegocioException('La fecha de seguimiento no puede ser anterior a hoy', 'proximo_seguimiento');
+        }
+
+        return DB::transaction(function () use ($limpio, $seg, $datos, $usuario, $hoy) {
+            $p = new Prospecto($limpio + [
+                'estado' => Estado::Nuevo,
+                'proximo_seguimiento' => $seg->toDateString(),
+                'responsable_id' => ($datos['responsable_id'] ?? null) ?: null,
+            ]);
+            // La fecha de registro sigue a "hoy" (permite cargar datos de ejemplo con fechas relativas)
+            $creado = $hoy->setTimeFrom(CarbonImmutable::now());
+            $p->created_at = $creado;
+            $p->updated_at = $creado;
+            $p->save();
+
+            $this->registrarHistorial($p, null, Estado::Nuevo, 'Prospecto registrado', $usuario, $hoy);
+
+            return $p;
+        });
+    }
+
+    /**
+     * Actualiza los datos de contacto y clasificación de un prospecto (no su estado ni su seguimiento).
+     */
+    public function actualizarProspecto(Prospecto $p, array $datos): Prospecto
+    {
+        $limpio = $this->validarDatosProspecto($datos, $p->id);
+        if (array_key_exists('responsable_id', $datos)) {
+            $limpio['responsable_id'] = $datos['responsable_id'] ?: null;
+        }
+        $p->fill($limpio)->save();
+
+        return $p;
+    }
+
+    public function eliminarProspecto(Prospecto $p): void
+    {
+        $p->delete(); // contactos e historial se borran en cascada
+    }
+
+    // ------------------------------------------------------------ 2. contactos
+
+    /**
+     * Registra un contacto realizado y programa el siguiente seguimiento.
+     *
+     * $datos: medio, resumen, fecha (opcional, por defecto hoy), proximo_seguimiento (opcional),
+     *         nuevo_estado (opcional: cualquier estado abierto o Ganado).
+     *
+     * @return CarbonImmutable|null fecha del próximo seguimiento (null si quedó Ganado)
+     */
+    public function registrarContacto(Prospecto $p, array $datos, ?User $usuario = null, CarbonInterface|string|null $hoy = null): ?CarbonImmutable
+    {
+        $hoy = $this->hoy($hoy);
+        $p->refresh();
+        if ($p->estaCerrado()) {
+            throw new ReglaNegocioException("La oportunidad #{$p->id} ya está cerrada ({$p->estado->label()})");
+        }
+
+        $medioValor = $datos['medio'] ?? null;
+        $medio = $medioValor instanceof Medio ? $medioValor : Medio::tryFrom((string) $medioValor);
+        if (! $medio) {
+            throw new ReglaNegocioException("Medio no válido: '{$medioValor}'", 'medio');
+        }
+        $resumen = trim((string) ($datos['resumen'] ?? ''));
+        if ($resumen === '') {
+            throw new ReglaNegocioException('El resumen del contacto es obligatorio', 'resumen');
+        }
+        $fechaValor = $datos['fecha'] ?? null;
+        $fecha = ($fechaValor !== null && $fechaValor !== '') ? $this->fecha($fechaValor, 'fecha del contacto', 'fecha') : $hoy;
+        if ($fecha->gt($hoy)) {
+            throw new ReglaNegocioException('La fecha del contacto no puede ser futura', 'fecha');
+        }
+
+        $anterior = $p->estado;
+        $nuevoValor = $datos['nuevo_estado'] ?? null;
+        $estado = ($nuevoValor !== null && $nuevoValor !== '') ? $this->estado($nuevoValor, 'nuevo_estado') : $anterior;
+        if ($estado === Estado::Nuevo) {            // ya hubo contacto
+            $estado = Estado::Contactado;
+        }
+        if ($estado === Estado::Perdido) {
+            throw new ReglaNegocioException('Para marcar como Perdido use "Marcar como perdido" (requiere motivo)', 'nuevo_estado');
+        }
+
+        $segValor = $datos['proximo_seguimiento'] ?? null;
+        if ($estado === Estado::Ganado) {
+            $seg = null;
+        } elseif ($segValor !== null && $segValor !== '') {
+            $seg = $this->fecha($segValor, 'fecha de seguimiento', 'proximo_seguimiento');
+            if ($seg->lte($fecha)) {
+                throw new ReglaNegocioException('El próximo seguimiento debe ser posterior a la fecha del contacto', 'proximo_seguimiento');
+            }
+        } else {
+            $seg = $fecha->addDays($estado->diasSeguimiento());
+        }
+
+        DB::transaction(function () use ($p, $usuario, $fecha, $medio, $resumen, $seg, $estado, $anterior, $hoy) {
+            Contacto::create([
+                'prospecto_id' => $p->id,
+                'user_id' => $usuario?->id,
+                'fecha' => $fecha->toDateString(),
+                'medio' => $medio,
+                'resumen' => $resumen,
+                'proximo_seguimiento' => $seg?->toDateString(),
+            ]);
+            if ($estado !== $anterior) {
+                $this->registrarHistorial($p, $anterior, $estado, 'Tras contacto', $usuario, $hoy);
+            }
+            $p->estado = $estado;
+            $p->proximo_seguimiento = $seg?->toDateString();
+            $p->save();
+        });
+
+        return $seg;
+    }
+
+    /**
+     * Cambia el estado de una oportunidad. Ganado/Perdido borran el seguimiento; Perdido exige motivo;
+     * pasar de cerrado a abierto (reabrir) programa el seguimiento según el estado.
+     */
+    public function cambiarEstado(Prospecto $p, Estado|string $nuevoEstado, string $motivo = '', ?User $usuario = null, CarbonInterface|string|null $hoy = null): void
+    {
+        $hoy = $this->hoy($hoy);
+        $p->refresh();
+        $nuevo = $this->estado($nuevoEstado);
+        $anterior = $p->estado;
+        if ($nuevo === $anterior) {
+            return;
+        }
+        $motivo = trim($motivo);
+        if ($nuevo === Estado::Perdido && $motivo === '') {
+            throw new ReglaNegocioException('Indique el motivo de la pérdida', 'motivo');
+        }
+
+        $seg = $p->proximo_seguimiento?->toDateString();
+        if ($nuevo->esCerrado()) {
+            $seg = null;
+        } elseif ($anterior->esCerrado()) {          // reabrir
+            $seg = $hoy->addDays($nuevo->diasSeguimiento())->toDateString();
+        }
+
+        DB::transaction(function () use ($p, $nuevo, $anterior, $seg, $motivo, $usuario, $hoy) {
+            $p->estado = $nuevo;
+            $p->proximo_seguimiento = $seg;
+            $p->motivo_perdida = $nuevo === Estado::Perdido ? $motivo : null;
+            $p->save();
+            $this->registrarHistorial($p, $anterior, $nuevo, $motivo, $usuario, $hoy);
+        });
+    }
+
+    public function marcarPerdido(Prospecto $p, string $motivo, ?User $usuario = null, CarbonInterface|string|null $hoy = null): void
+    {
+        $p->refresh();
+        if ($p->estaCerrado()) {
+            throw new ReglaNegocioException("La oportunidad #{$p->id} ya está cerrada ({$p->estado->label()})");
+        }
+        $this->cambiarEstado($p, Estado::Perdido, $motivo, $usuario, $hoy);
+    }
+
+    /** Reabre una oportunidad cerrada en el estado abierto elegido. */
+    public function reabrir(Prospecto $p, Estado|string $estado, ?User $usuario = null, CarbonInterface|string|null $hoy = null): void
+    {
+        $p->refresh();
+        $nuevo = $this->estado($estado);
+        if (! $p->estaCerrado()) {
+            throw new ReglaNegocioException("La oportunidad #{$p->id} no está cerrada");
+        }
+        if ($nuevo->esCerrado()) {
+            throw new ReglaNegocioException('Para reabrir elija un estado abierto', 'estado');
+        }
+        $this->cambiarEstado($p, $nuevo, '', $usuario, $hoy);
+    }
+
+    public function reprogramar(Prospecto $p, CarbonInterface|string $fecha, CarbonInterface|string|null $hoy = null): void
+    {
+        $hoy = $this->hoy($hoy);
+        $p->refresh();
+        if ($p->estaCerrado()) {
+            throw new ReglaNegocioException('No se puede reprogramar una oportunidad cerrada');
+        }
+        $f = $this->fecha($fecha, 'fecha de seguimiento', 'proximo_seguimiento');
+        if ($f->lt($hoy)) {
+            throw new ReglaNegocioException('La fecha de seguimiento no puede ser anterior a hoy', 'proximo_seguimiento');
+        }
+        $p->proximo_seguimiento = $f->toDateString();
+        $p->save();
+    }
+
+    // ------------------------------------------------------------ 3. recordatorios
+
+    /**
+     * Acciones pendientes calculadas al momento (no se guardan).
+     * Grupos: vencidos, hoy, proximos (hasta hoy + N días), sin_seguimiento y estancados
+     * (más de N días sin contacto; si nunca hubo contacto, desde el registro).
+     * Orden: por fecha de seguimiento y, a igual fecha, por valor estimado descendente.
+     *
+     * @param  Builder|null  $consulta  consulta base opcional (p. ej. visibles para un usuario)
+     * @return array{vencidos: list<Recordatorio>, hoy: list<Recordatorio>, proximos: list<Recordatorio>, sin_seguimiento: list<Recordatorio>, estancados: list<Recordatorio>}
+     */
+    public function recordatorios(CarbonInterface|string|null $hoy = null, ?int $diasAdelante = null, ?Builder $consulta = null): array
+    {
+        $hoy = $this->hoy($hoy);
+        $diasAdelante ??= (int) config('seguimiento.dias_proximos', 3);
+        $diasEstancado = (int) config('seguimiento.dias_estancado', 7);
+        $limite = $hoy->addDays($diasAdelante);
+        $out = ['vencidos' => [], 'hoy' => [], 'proximos' => [], 'sin_seguimiento' => [], 'estancados' => []];
+
+        $filas = ($consulta ?? Prospecto::query())
+            ->abiertos()
+            ->with('responsable')
+            ->withMax('contactos', 'fecha')
+            ->orderBy('proximo_seguimiento')
+            ->orderByDesc('valor_estimado')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($filas as $p) {
+            $ult = $p->contactos_max_fecha
+                ? $this->fecha(substr((string) $p->contactos_max_fecha, 0, 10))
+                : CarbonImmutable::instance($p->created_at)->startOfDay();
+            $diasSin = $this->dias($ult, $hoy);
+
+            if (! $p->proximo_seguimiento) {
+                $out['sin_seguimiento'][] = new Recordatorio($p, $ult, $diasSin, null);
+
+                continue;
+            }
+            $seg = CarbonImmutable::instance($p->proximo_seguimiento)->startOfDay();
+            $r = new Recordatorio($p, $ult, $diasSin, $this->dias($seg, $hoy));
+            if ($seg->lt($hoy)) {
+                $out['vencidos'][] = $r;
+            } elseif ($seg->eq($hoy)) {
+                $out['hoy'][] = $r;
+            } elseif ($seg->lte($limite)) {
+                $out['proximos'][] = $r;
+            }
+            if ($diasSin > $diasEstancado) {
+                $out['estancados'][] = $r;
+            }
+        }
+
+        return $out;
+    }
+
+    // ------------------------------------------------------------ 4. consultas
+
+    /**
+     * Estado e historial de una oportunidad.
+     *
+     * @return array{prospecto: Prospecto, contactos: \Illuminate\Support\Collection, historial: \Illuminate\Support\Collection, total_contactos: int, ultimo_contacto: CarbonImmutable, dias_sin_contacto: int, dias_en_embudo: int, situacion: string}
+     */
+    public function consultar(Prospecto $p, CarbonInterface|string|null $hoy = null): array
+    {
+        $hoy = $this->hoy($hoy);
+        $p->refresh();
+        $p->load('responsable');
+        $contactos = $p->contactos()->with('usuario')->orderByDesc('fecha')->orderByDesc('id')->get();
+        $historial = $p->historial()->with('usuario')->orderByDesc('id')->get();
+        $creado = CarbonImmutable::instance($p->created_at)->startOfDay();
+        $ult = $contactos->isNotEmpty() ? CarbonImmutable::instance($contactos->first()->fecha)->startOfDay() : $creado;
+
+        if ($p->estaCerrado()) {
+            $situacion = $p->estado->label();
+        } elseif (! $p->proximo_seguimiento) {
+            $situacion = 'Sin seguimiento programado';
+        } else {
+            $dif = $this->dias($hoy, $p->proximo_seguimiento);
+            $situacion = match (true) {
+                $dif < 0 => 'Seguimiento VENCIDO hace '.(-$dif).' día(s)',
+                $dif === 0 => 'Seguimiento HOY',
+                default => "Próximo seguimiento en {$dif} día(s)",
+            };
+        }
+
+        return [
+            'prospecto' => $p,
+            'contactos' => $contactos,
+            'historial' => $historial,
+            'total_contactos' => $contactos->count(),
+            'ultimo_contacto' => $ult,
+            'dias_sin_contacto' => $this->dias($ult, $hoy),
+            'dias_en_embudo' => $this->dias($creado, $hoy),
+            'situacion' => $situacion,
+        ];
+    }
+
+    /**
+     * Lista de prospectos con filtros: servicio, estado, responsable (id o 'sin'), texto, solo_abiertos.
+     */
+    public function listar(array $filtros = [], ?User $usuario = null): Builder
+    {
+        $q = Prospecto::query()->with('responsable');
+        if ($usuario) {
+            $q->visiblesPara($usuario);
+        }
+        if (! empty($filtros['servicio'])) {
+            $q->where('servicio', $filtros['servicio'] instanceof Servicio ? $filtros['servicio']->value : $filtros['servicio']);
+        }
+        if (! empty($filtros['estado'])) {
+            $q->where('estado', $filtros['estado'] instanceof Estado ? $filtros['estado']->value : $filtros['estado']);
+        }
+        if (! empty($filtros['responsable'])) {
+            $filtros['responsable'] === 'sin'
+                ? $q->whereNull('responsable_id')
+                : $q->where('responsable_id', (int) $filtros['responsable']);
+        }
+        if (! empty($filtros['solo_abiertos'])) {
+            $q->abiertos();
+        }
+        if (! empty($filtros['texto'])) {
+            $t = '%'.trim($filtros['texto']).'%';
+            $q->where(fn (Builder $w) => $w->where('nombre', 'like', $t)->orWhere('empresa', 'like', $t)
+                ->orWhere('email', 'like', $t)->orWhere('telefono', 'like', $t));
+        }
+
+        return $q->orderByDesc('id');
+    }
+
+    /**
+     * Embudo: cantidad y valor por estado, prospectos por servicio y tasa de cierre (%).
+     *
+     * @return array{por_estado: array<string, array{cantidad: int, valor: float}>, por_servicio: array<string, int>, tasa_cierre: float|null}
+     */
+    public function resumenEmbudo(?Builder $consulta = null): array
+    {
+        $base = $consulta ?? Prospecto::query();
+        $porEstado = [];
+        foreach (Estado::cases() as $e) {
+            $porEstado[$e->value] = ['cantidad' => 0, 'valor' => 0.0];
+        }
+        foreach ((clone $base)->reorder()->toBase()->select('estado', DB::raw('COUNT(*) as c'), DB::raw('COALESCE(SUM(valor_estimado),0) as v'))
+            ->groupBy('estado')->get() as $r) {
+            $porEstado[$r->estado] = ['cantidad' => (int) $r->c, 'valor' => (float) $r->v];
+        }
+        $porServicio = array_fill_keys(Servicio::valores(), 0);
+        foreach ((clone $base)->reorder()->toBase()->select('servicio', DB::raw('COUNT(*) as c'))->groupBy('servicio')->get() as $r) {
+            $porServicio[$r->servicio] = (int) $r->c;
+        }
+        $g = $porEstado[Estado::Ganado->value]['cantidad'];
+        $per = $porEstado[Estado::Perdido->value]['cantidad'];
+
+        return [
+            'por_estado' => $porEstado,
+            'por_servicio' => $porServicio,
+            'tasa_cierre' => ($g + $per) > 0 ? round(100 * $g / ($g + $per), 1) : null,
+        ];
+    }
+}
