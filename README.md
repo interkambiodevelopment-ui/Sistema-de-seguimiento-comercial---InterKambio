@@ -24,6 +24,7 @@ cuyas 17 pruebas están portadas a [`tests/Unit/SeguimientoServiceTest.php`](tes
 | Recordatorios | **Inicio** (vencidos, para hoy, próximos, estancados, sin fecha), comando `seguimiento:recordatorios` y correo diario a las 8:00 |
 | Estado de cada oportunidad | Ficha: estado, situación del seguimiento, días sin contacto, días en el embudo, historiales |
 | Usuarios y responsables | Login con correo y contraseña; roles `admin` y `vendedor`; un responsable por prospecto |
+| Dashboard | **Dashboard**: tarjetas por grupo (por contactar = abiertos sin ningún contacto del equipo, contactados, en cotización o negociación, vencidos, ganados, perdidos) que filtran la tabla de prospectos; rendimiento por vendedor; origen y servicios con su tasa de cierre; registrados y ganados por mes; tiempo promedio de primera respuesta y de cierre. Filtros por fecha de registro, responsable (solo admin), servicio y origen. El vendedor ve solo lo suyo y lo no asignado |
 | WhatsApp | Botón **WhatsApp** en la ficha: abre WhatsApp (web o app) con el número y un mensaje de seguimiento ya escrito, mediante un enlace `wa.me` (sin API ni costo). Después de escribirle, registre el contacto en la ficha |
 | Formulario de interkambio.pe | `POST /api/formulario` (con token) recibe cada mensaje del formulario «Contáctanos». Persona nueva → prospecto «Formulario web», asignado por turnos entre vendedores. Persona que ya existe → «mensaje del cliente» en su ficha, sin cambiar el estado. Aviso por correo al responsable y a los admin. Ver [integración del formulario](#integración-con-el-formulario-de-interkambiope) |
 
@@ -280,6 +281,7 @@ Todas, salvo `/login` y `/api/formulario` (que usa token), requieren haber inici
 | PATCH | `/prospectos/{id}/reprogramar` | Reprogramar seguimiento |
 | PATCH | `/prospectos/{id}/perdido` | Marcar como perdido (motivo obligatorio) |
 | PATCH | `/prospectos/{id}/reabrir` | Reabrir una oportunidad cerrada |
+| GET | `/dashboard` | Dashboard: grupos, vendedores, origen, servicio, evolución mensual y tiempos |
 | GET | `/embudo` | Embudo: cantidad y valor por estado, por servicio, tasa de cierre |
 | GET | `/usuarios` | Usuarios (solo admin) |
 | GET / POST | `/usuarios/nuevo`, `/usuarios` | Crear usuario |
@@ -318,8 +320,8 @@ Se ejecutan con SQLite en memoria (configurado en `phpunit.xml`), sin necesidad 
 ```
 app/
   Enums/                 Servicio, Origen, Medio, Estado, Rol (con etiquetas en español)
-  Services/              SeguimientoService (reglas de negocio) y Recordatorio
-  Http/Controllers/      Inicio, Prospecto, Seguimiento, Embudo, Usuario, Auth/Login
+  Services/              SeguimientoService (reglas de negocio), Recordatorio y DashboardService (métricas)
+  Http/Controllers/      Inicio, Prospecto, Seguimiento, Embudo, Dashboard, Usuario, Auth/Login
   Http/Requests/         Validación de cada formulario
   Policies/              ProspectoPolicy, UserPolicy
   Console/Commands/      RecordatoriosCommand (seguimiento:recordatorios)

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmbudoController;
 use App\Http\Controllers\InicioController;
 use App\Http\Controllers\ProspectoController;
@@ -18,6 +19,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/', InicioController::class)->name('inicio');
     Route::get('/embudo', EmbudoController::class)->name('embudo');
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     Route::get('/prospectos/exportar', [ProspectoController::class, 'exportar'])->name('prospectos.exportar');
     Route::resource('prospectos', ProspectoController::class)->parameters(['prospectos' => 'prospecto']);

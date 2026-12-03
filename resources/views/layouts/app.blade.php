@@ -27,6 +27,7 @@
                 <li class="nav-item"><a class="nav-link @if(request()->routeIs('inicio')) active @endif" href="{{ route('inicio') }}">Hoy</a></li>
                 <li class="nav-item"><a class="nav-link @if(request()->routeIs('prospectos.index', 'prospectos.show', 'prospectos.edit')) active @endif" href="{{ route('prospectos.index') }}">Prospectos</a></li>
                 <li class="nav-item"><a class="nav-link @if(request()->routeIs('embudo')) active @endif" href="{{ route('embudo') }}">Embudo</a></li>
+                <li class="nav-item"><a class="nav-link @if(request()->routeIs('dashboard')) active @endif" href="{{ route('dashboard') }}">Dashboard</a></li>
                 @can('viewAny', App\Models\User::class)
                     <li class="nav-item"><a class="nav-link @if(request()->routeIs('usuarios.*')) active @endif" href="{{ route('usuarios.index') }}">Usuarios</a></li>
                 @endcan
