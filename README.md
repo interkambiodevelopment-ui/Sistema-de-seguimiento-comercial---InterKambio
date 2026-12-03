@@ -300,6 +300,17 @@ php artisan test
 
 Se ejecutan con SQLite en memoria (configurado en `phpunit.xml`), sin necesidad de MySQL.
 
+Antes de desplegar conviene correrlas también contra MySQL, en una base **aparte** (las pruebas la
+vacían en cada ejecución; nunca use la base real). Cree la base vacía `interkambio_seguimiento_test`
+(utf8mb4) y ejecute, en Git Bash:
+
+```bash
+DB_CONNECTION=mysql DB_DATABASE=interkambio_seguimiento_test php artisan test
+```
+
+En PowerShell: `$env:DB_CONNECTION='mysql'; $env:DB_DATABASE='interkambio_seguimiento_test'; php artisan test`
+(cierre la terminal después, para no dejar esas variables puestas). Usuario y contraseña se toman del `.env`.
+
 | Archivo | Qué cubre |
 |---|---|
 | `tests/Unit/SeguimientoServiceTest.php` | Las 17 pruebas del prototipo con fecha fija 2026-12-02 |
