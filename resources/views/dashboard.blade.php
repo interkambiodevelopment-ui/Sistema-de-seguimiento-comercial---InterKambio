@@ -7,7 +7,8 @@
 @php
     $base = array_filter($filtros, fn ($v) => $v !== null && $v !== '');
     $sinGrupo = array_diff_key($base, ['grupo' => 1]);
-    $hayFiltros = (bool) array_diff_key($base, ['grupo' => 1]);
+    $hayFiltros = (bool) $sinGrupo;
+    $maxEstado = max(1, collect($por_estado['estados'])->max('cantidad'));
     $maxMes = max(1, collect($evolucion)->max(fn ($m) => max($m['nuevos'], $m['ganados'])));
     $maxOrigen = max(1, collect($origenes)->max('asignados'));
     $maxServicio = max(1, collect($servicios)->max('asignados'));
@@ -33,7 +34,6 @@
 
 {{-- Filtros --}}
 <form method="GET" action="{{ route('dashboard') }}" class="card card-body mb-4">
-    @if ($filtros['grupo'])<input type="hidden" name="grupo" value="{{ $filtros['grupo'] }}">@endif
     <div class="row g-2 align-items-end">
         <div class="col-6 col-md-2">
             <label class="form-label" for="desde">Registrados desde</label>
@@ -75,84 +75,64 @@
         </div>
         <div class="col-md-2 d-flex gap-2">
             <button class="btn btn-primary flex-fill">Filtrar</button>
-            @if ($hayFiltros)<a href="{{ route('dashboard', $filtros['grupo'] ? ['grupo' => $filtros['grupo']] : []) }}" class="btn btn-claro">Limpiar</a>@endif
+            @if ($hayFiltros)<a href="{{ route('dashboard') }}" class="btn btn-claro">Limpiar</a>@endif
         </div>
     </div>
 </form>
 
-{{-- Tarjetas por grupo: al hacer clic se filtra la tabla --}}
+{{-- Tarjetas por grupo: al hacer clic se abre la lista de Prospectos con ese grupo y los mismos filtros --}}
 <div class="row g-3 mb-4">
     @foreach (DashboardService::GRUPOS as $clave => $nombre)
-        @php($activo = $filtros['grupo'] === $clave)
         <div class="col-6 col-md-4 col-xl-2">
-            <a href="{{ route('dashboard', $activo ? $sinGrupo : $sinGrupo + ['grupo' => $clave]) }}#tabla"
-               class="card ik-grupo ik-grupo-{{ $clave }} @if ($activo) activo @endif"
-               title="{{ $activo ? 'Quitar este filtro' : 'Ver estos prospectos' }}">
+            <a href="{{ route('prospectos.index', $sinGrupo + ['grupo' => $clave]) }}"
+               class="card ik-grupo ik-grupo-{{ $clave }}" title="Ver estos prospectos en la lista">
                 <div class="nombre">{{ $nombre }}</div>
                 <div class="cifra my-1">{{ $tarjetas[$clave]['cantidad'] }}</div>
                 <div class="desc">{{ DashboardService::DESCRIPCION_GRUPOS[$clave] }}</div>
-                <div class="valor">{{ soles($tarjetas[$clave]['valor']) }}</div>
+                <div class="valor">{{ soles($tarjetas[$clave]['valor']) }} <span class="float-end">Ver &rarr;</span></div>
             </a>
         </div>
     @endforeach
 </div>
 
-{{-- Tabla de prospectos del grupo elegido --}}
-<div class="card overflow-hidden mb-4" id="tabla">
-    <div class="card-body pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div class="card-title-ik mb-0">
-            {{ $filtros['grupo'] ? DashboardService::GRUPOS[$filtros['grupo']] : 'Todos los prospectos' }}
-            <span class="text-muted fw-normal">· {{ $tabla->total() }}</span>
+{{-- Por estado (antes en la pestaña Embudo) --}}
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card overflow-hidden h-100">
+            <div class="card-body pb-2"><div class="card-title-ik mb-0">Por estado</div></div>
+            <div class="table-responsive">
+                <table class="table">
+                    <thead><tr><th>Estado</th><th style="width:40%"></th><th class="text-end">Cantidad</th><th class="text-end">Valor estimado</th></tr></thead>
+                    <tbody>
+                    @foreach ($por_estado['estados'] as $fila)
+                        <tr>
+                            <td><a href="{{ route('prospectos.index', $sinGrupo + ['estado' => $fila['estado']->value]) }}" class="text-reset">@include('partials.estado', ['estado' => $fila['estado']])</a></td>
+                            <td>
+                                <div class="ik-barra" role="img" aria-label="{{ $fila['estado']->label() }}: {{ $fila['cantidad'] }}">
+                                    <span style="width: {{ round(100 * $fila['cantidad'] / $maxEstado) }}%; @if ($fila['estado'] === App\Enums\Estado::Perdido) background: var(--ik-red); @endif"></span>
+                                </div>
+                            </td>
+                            <td class="text-end">{{ $fila['cantidad'] }}</td>
+                            <td class="text-end text-nowrap">{{ soles($fila['valor']) }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
         </div>
-        @if ($filtros['grupo'])
-            <a href="{{ route('dashboard', $sinGrupo) }}#tabla" class="btn btn-claro btn-sm">Ver todos</a>
-        @endif
     </div>
-    <div class="table-responsive">
-        <table class="table table-hover">
-            <thead>
-            <tr>
-                <th>Prospecto</th>
-                <th>Servicio</th>
-                <th>Estado</th>
-                <th class="text-end">Contactos</th>
-                <th>Último contacto</th>
-                <th>Próximo seguimiento</th>
-                <th>Responsable</th>
-                <th class="text-end">Valor</th>
-            </tr>
-            </thead>
-            <tbody>
-            @forelse ($tabla as $r)
-                @php($p = $r['p'])
-                <tr>
-                    <td>
-                        <a href="{{ route('prospectos.show', $p) }}" class="fw-semibold text-reset">{{ $p->nombre }}</a>
-                        @if ($p->empresa)<div class="small text-muted">{{ $p->empresa }}</div>@endif
-                    </td>
-                    <td class="small">{{ $p->servicio->label() }}</td>
-                    <td>@include('partials.estado', ['estado' => $p->estado])</td>
-                    <td class="text-end">{{ $r['contactos'] }}</td>
-                    <td class="text-nowrap small">
-                        @if ($r['ultimo']) {{ fecha_corta($r['ultimo']) }} <span class="text-muted">· {{ hace_texto((int) $r['ultimo']->diffInDays($hoy)) }}</span>
-                        @else <span class="text-muted">Nunca</span> @endif
-                    </td>
-                    <td class="text-nowrap small">
-                        {{ seguimiento_texto($p->proximo_seguimiento, $p->hora_seguimiento) }}
-                        @if ($r['grupos']['vencidos'])<span class="ik-pill ik-pill-danger ms-1">vencido</span>@endif
-                    </td>
-                    <td class="small">{{ $p->responsable?->name ?? 'Sin asignar' }}</td>
-                    <td class="text-end text-nowrap">{{ soles($p->valor_estimado) }}</td>
-                </tr>
-            @empty
-                <tr><td colspan="8" class="text-center text-muted py-4">No hay prospectos en este grupo con los filtros elegidos.</td></tr>
-            @endforelse
-            </tbody>
-        </table>
+    <div class="col-lg-4">
+        <div class="card ik-hero h-100">
+            <div class="card-body">
+                <div class="ik-hero-label">Tasa de cierre · ganados / (ganados + perdidos)</div>
+                <div class="ik-hero-monto my-1">{{ porcentaje($por_estado['tasa_cierre']) }}</div>
+                <div class="ik-hero-pie">
+                    {{ $por_estado['ganados'] }} {{ $por_estado['ganados'] === 1 ? 'ganada' : 'ganadas' }} ·
+                    {{ $por_estado['perdidos'] }} {{ $por_estado['perdidos'] === 1 ? 'perdida' : 'perdidas' }}
+                </div>
+            </div>
+        </div>
     </div>
-    @if ($tabla->hasPages())
-        <div class="px-3 pt-3">{{ $tabla->fragment('tabla')->links() }}</div>
-    @endif
 </div>
 
 {{-- Rendimiento por vendedor --}}

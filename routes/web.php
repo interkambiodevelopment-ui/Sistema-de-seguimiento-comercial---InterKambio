@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\EmbudoController;
 use App\Http\Controllers\InicioController;
 use App\Http\Controllers\ProspectoController;
 use App\Http\Controllers\SeguimientoController;
@@ -18,7 +17,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('/', InicioController::class)->name('inicio');
-    Route::get('/embudo', EmbudoController::class)->name('embudo');
+    Route::permanentRedirect('/embudo', '/dashboard');   // el embudo ahora está en el Dashboard
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     Route::get('/prospectos/exportar', [ProspectoController::class, 'exportar'])->name('prospectos.exportar');

@@ -7,34 +7,22 @@ use App\Enums\Servicio;
 use App\Models\User;
 use App\Services\DashboardService;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    private const POR_PAGINA = 15;
-
     public function __invoke(Request $request, DashboardService $dash): View
     {
-        $filtros = $this->filtros($request);
-        $datos = $dash->generar($filtros, $request->user());
+        $filtros = self::filtros($request);
 
-        $lista = $dash->filasDeGrupo($datos['filas'], $filtros['grupo']);
-        $pagina = LengthAwarePaginator::resolveCurrentPage();
-        $tabla = new LengthAwarePaginator(
-            $lista->forPage($pagina, self::POR_PAGINA)->values(), $lista->count(), self::POR_PAGINA, $pagina,
-            ['path' => $request->url(), 'query' => $request->query()],
-        );
-
-        return view('dashboard', $datos + [
+        return view('dashboard', $dash->generar($filtros, $request->user()) + [
             'filtros' => $filtros,
-            'tabla' => $tabla,
             'usuarios' => User::orderBy('name')->get(['id', 'name']),
         ]);
     }
 
-    /** Filtros saneados: lo que no es válido se ignora. */
-    private function filtros(Request $request): array
+    /** Filtros saneados (también los usa la lista de Prospectos): lo que no es válido se ignora. */
+    public static function filtros(Request $request): array
     {
         $fecha = function (string $campo) use ($request): ?string {
             $v = (string) $request->query($campo, '');

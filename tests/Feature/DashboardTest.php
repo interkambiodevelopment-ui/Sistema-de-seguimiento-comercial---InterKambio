@@ -101,19 +101,35 @@ class DashboardTest extends TestCase
         $this->assertEqualsCanonicalizing(['Lucía Ramos', 'Sin asignar'], collect($d['vendedores'])->pluck('nombre')->all());
     }
 
-    public function test_pantalla_y_filtro_por_grupo(): void
+    public function test_pantalla_completa_y_tarjetas_que_llevan_a_prospectos(): void
     {
-        $this->actingAs($this->admin)->get('/dashboard')->assertOk()
+        $this->actingAs($this->admin)->get('/dashboard?servicio=diseno_web')->assertOk()
             ->assertSee('Dashboard')->assertSee('Por contactar')->assertSee('Rendimiento por vendedor')
+            ->assertSee('Por estado')->assertSee('Tasa de cierre')
             ->assertSee('De dónde llegan')->assertSee('Servicios más pedidos')->assertSee('Nuevos y ganados por mes')
-            ->assertSee('Tiempo de primera respuesta')->assertSee('Todos los prospectos');
-
-        $this->get('/dashboard?grupo=por_contactar')->assertOk()
-            ->assertSee('Patricia Rojas')->assertSee('Rosa Delgado')
-            ->assertDontSee('Carla Mendoza')->assertDontSee('Ana Torres');
+            ->assertSee('Tiempo de primera respuesta')
+            ->assertDontSee('Todos los prospectos')                        // la tabla ya no está aquí
+            // cada tarjeta abre la lista de Prospectos con el grupo y los mismos filtros
+            ->assertSee('href="'.e(route('prospectos.index', ['servicio' => 'diseno_web', 'grupo' => 'por_contactar'])).'"', false);
 
         // valores inválidos se ignoran en vez de fallar
-        $this->get('/dashboard?grupo=xx&servicio=yy&desde=ayer&responsable=abc')->assertOk()->assertSee('Todos los prospectos');
+        $this->get('/dashboard?grupo=xx&servicio=yy&desde=ayer&responsable=abc')->assertOk();
+    }
+
+    public function test_por_estado_y_tasa_de_cierre(): void
+    {
+        $e = $this->datos()['por_estado'];
+
+        $this->assertSame(2, $e['estados']['nuevo']['cantidad']);
+        $this->assertSame(15000.0, $e['estados']['negociacion']['valor']);
+        $this->assertSame(50.0, $e['tasa_cierre']);
+        $this->actingAs($this->admin)->get('/dashboard')->assertSee('50%');
+    }
+
+    public function test_embudo_redirige_al_dashboard(): void
+    {
+        $this->actingAs($this->admin)->get('/embudo')->assertRedirect('/dashboard')->assertStatus(301);
+        $this->get('/')->assertDontSee('>Embudo<', false);
     }
 
     public function test_el_vendedor_no_ve_el_filtro_de_responsable(): void

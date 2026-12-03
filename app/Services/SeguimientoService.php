@@ -639,14 +639,61 @@ class SeguimientoService
         ];
     }
 
+    /** Grupos de prospectos (los del Dashboard). Un prospecto puede estar en más de uno. */
+    public const GRUPOS = [
+        'por_contactar' => 'Por contactar',
+        'contactados' => 'Contactados',
+        'en_proceso' => 'En cotización o negociación',
+        'vencidos' => 'Seguimiento vencido',
+        'ganados' => 'Ganados',
+        'perdidos' => 'Perdidos',
+    ];
+
+    public const DESCRIPCION_GRUPOS = [
+        'por_contactar' => 'Abiertos y sin ningún contacto del equipo',
+        'contactados' => 'Con al menos un contacto del equipo',
+        'en_proceso' => 'Cotización enviada o negociación',
+        'vencidos' => 'Abiertos con la fecha de seguimiento pasada',
+        'ganados' => 'Cerrados como ganados',
+        'perdidos' => 'Cerrados como perdidos',
+    ];
+
     /**
-     * Lista de prospectos con filtros: servicio, estado, responsable (id o 'sin'), texto, solo_abiertos.
+     * Lista de prospectos con filtros: texto, servicio, estado, responsable (id o 'sin'), origen,
+     * desde / hasta (fecha de registro), grupo (ver GRUPOS) y solo_abiertos.
+     * Cada fila trae contactos_equipo (cantidad) y ultimo_contacto_equipo (fecha); los mensajes
+     * entrantes del formulario web no cuentan como contacto del equipo.
      */
-    public function listar(array $filtros = [], ?User $usuario = null): Builder
+    public function listar(array $filtros = [], ?User $usuario = null, CarbonInterface|string|null $hoy = null): Builder
     {
-        $q = Prospecto::query()->with('responsable');
+        $delEquipo = fn ($c) => $c->where('medio', '!=', Medio::FormularioWeb->value);
+        $q = Prospecto::query()->with('responsable')
+            ->withCount(['contactos as contactos_equipo' => $delEquipo])
+            ->withMax(['contactos as ultimo_contacto_equipo' => $delEquipo], 'fecha');
         if ($usuario) {
             $q->visiblesPara($usuario);
+        }
+        if (! empty($filtros['origen'])) {
+            $q->where('origen', $filtros['origen'] instanceof Origen ? $filtros['origen']->value : $filtros['origen']);
+        }
+        if (! empty($filtros['desde'])) {
+            $q->whereDate('created_at', '>=', $filtros['desde']);
+        }
+        if (! empty($filtros['hasta'])) {
+            $q->whereDate('created_at', '<=', $filtros['hasta']);
+        }
+        if (! empty($filtros['grupo'])) {
+            $abiertos = array_map(fn (Estado $e) => $e->value, Estado::abiertos());
+            match ($filtros['grupo']) {
+                'por_contactar' => $q->whereIn('estado', $abiertos)->whereDoesntHave('contactos', $delEquipo),
+                'contactados' => $q->whereHas('contactos', $delEquipo),
+                'en_proceso' => $q->whereIn('estado', [Estado::CotizacionEnviada->value, Estado::Negociacion->value]),
+                'vencidos' => $q->whereIn('estado', $abiertos)
+                    ->whereDate('proximo_seguimiento', '<', $this->hoy($hoy)->toDateString()),
+                'ganados' => $q->where('estado', Estado::Ganado->value),
+                'perdidos' => $q->where('estado', Estado::Perdido->value),
+                default => null,
+            };
         }
         if (! empty($filtros['servicio'])) {
             $q->where('servicio', $filtros['servicio'] instanceof Servicio ? $filtros['servicio']->value : $filtros['servicio']);
@@ -672,7 +719,7 @@ class SeguimientoService
     }
 
     /**
-     * Embudo: cantidad y valor por estado, prospectos por servicio y tasa de cierre (%).
+     * Resumen por estado (pantalla Hoy): cantidad y valor por estado, prospectos por servicio y tasa de cierre (%).
      *
      * @return array{por_estado: array<string, array{cantidad: int, valor: float}>, por_servicio: array<string, int>, tasa_cierre: float|null}
      */

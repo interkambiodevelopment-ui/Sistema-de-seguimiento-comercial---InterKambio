@@ -24,24 +24,10 @@ use Illuminate\Support\Facades\DB;
  */
 class DashboardService
 {
-    /** Grupos de las tarjetas (un prospecto puede estar en más de uno). */
-    public const GRUPOS = [
-        'por_contactar' => 'Por contactar',
-        'contactados' => 'Contactados',
-        'en_proceso' => 'En cotización o negociación',
-        'vencidos' => 'Seguimiento vencido',
-        'ganados' => 'Ganados',
-        'perdidos' => 'Perdidos',
-    ];
+    /** Grupos de las tarjetas (definidos en SeguimientoService, la lista de Prospectos usa los mismos). */
+    public const GRUPOS = SeguimientoService::GRUPOS;
 
-    public const DESCRIPCION_GRUPOS = [
-        'por_contactar' => 'Abiertos y sin ningún contacto del equipo',
-        'contactados' => 'Con al menos un contacto del equipo',
-        'en_proceso' => 'Cotización enviada o negociación',
-        'vencidos' => 'Abiertos con la fecha de seguimiento pasada',
-        'ganados' => 'Cerrados como ganados',
-        'perdidos' => 'Cerrados como perdidos',
-    ];
+    public const DESCRIPCION_GRUPOS = SeguimientoService::DESCRIPCION_GRUPOS;
 
     private const MAX_MESES = 24;
 
@@ -59,26 +45,13 @@ class DashboardService
             'hoy' => $hoy,
             'filas' => $filas,
             'tarjetas' => $this->tarjetas($filas),
+            'por_estado' => $this->porEstado($filas),
             'vendedores' => $this->porVendedor($filas, $usuario),
             'origenes' => $this->porOrigen($filas),
             'servicios' => $this->porServicio($filas),
             'evolucion' => $this->evolucion($filas, $f, $hoy),
             'tiempos' => $this->tiempos($filas),
         ];
-    }
-
-    /** Filas de un grupo (o todas), ordenadas por próximo seguimiento (sin fecha al final). */
-    public function filasDeGrupo(Collection $filas, ?string $grupo): Collection
-    {
-        if ($grupo && isset(self::GRUPOS[$grupo])) {
-            $filas = $filas->filter(fn (array $r) => $r['grupos'][$grupo]);
-        }
-
-        return $filas->sortBy(fn (array $r) => [
-            $r['p']->proximo_seguimiento ? 0 : 1,
-            $r['p']->proximo_seguimiento?->format('Ymd') ?? '',
-            $r['p']->id,
-        ])->values();
     }
 
     // ------------------------------------------------------------------ datos base
@@ -158,6 +131,25 @@ class DashboardService
         }
 
         return $out;
+    }
+
+    /** Cantidad y valor por estado del embudo, más la tasa de cierre. */
+    private function porEstado(Collection $filas): array
+    {
+        $estados = [];
+        foreach (Estado::cases() as $e) {
+            $del = $filas->filter(fn ($r) => $r['p']->estado === $e);
+            $estados[$e->value] = ['estado' => $e, 'cantidad' => $del->count(), 'valor' => (float) $del->sum(fn ($r) => (float) $r['p']->valor_estimado)];
+        }
+        $g = $estados[Estado::Ganado->value]['cantidad'];
+        $per = $estados[Estado::Perdido->value]['cantidad'];
+
+        return [
+            'estados' => $estados,
+            'tasa_cierre' => ($g + $per) > 0 ? round(100 * $g / ($g + $per), 1) : null,
+            'ganados' => $g,
+            'perdidos' => $per,
+        ];
     }
 
     private function porVendedor(Collection $filas, User $usuario): array

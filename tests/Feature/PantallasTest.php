@@ -28,7 +28,8 @@ class PantallasTest extends TestCase
         $this->get('/prospectos?servicio=diseno_web&estado=contactado&q=jorge')->assertOk()
             ->assertSee('Jorge Quispe')->assertDontSee('Ana Torres');
         $this->get('/prospectos/nuevo')->assertOk()->assertSee('Registrar prospecto');
-        $this->get('/embudo')->assertOk()->assertSee('50%');
+        $this->get('/embudo')->assertRedirect('/dashboard');
+        $this->get('/dashboard')->assertOk()->assertSee('50%');
         $this->get('/usuarios')->assertOk();
         $this->get('/usuarios/nuevo')->assertOk();
         $this->get("/usuarios/{$admin->id}/editar")->assertOk();

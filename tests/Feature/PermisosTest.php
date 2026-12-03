@@ -120,9 +120,9 @@ class PermisosTest extends TestCase
         $this->actingAs($this->admin)->get('/usuarios')->assertOk()->assertSee('Ana')->assertSee('Beto');
     }
 
-    public function test_embudo_del_vendedor_solo_cuenta_lo_visible(): void
+    public function test_resumen_del_vendedor_solo_cuenta_lo_visible(): void
     {
-        $this->actingAs($this->ana)->get('/embudo')->assertOk();
+        $this->actingAs($this->ana)->get('/dashboard')->assertOk();
         $resumen = app(SeguimientoService::class)->resumenEmbudo(Prospecto::visiblesPara($this->ana));
         $this->assertSame(2, array_sum($resumen['por_servicio']));
     }

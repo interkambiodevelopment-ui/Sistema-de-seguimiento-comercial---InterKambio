@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Estado;
 use App\Http\Requests\StoreProspectoRequest;
 use App\Http\Requests\UpdateProspectoRequest;
 use App\Models\Prospecto;
@@ -19,11 +20,17 @@ class ProspectoController extends Controller
     /** Filtros admitidos en la lista y en la exportación. */
     private function filtros(Request $request): array
     {
+        $comunes = DashboardController::filtros($request);   // mismos nombres y saneado que el Dashboard
+
         return [
             'texto' => trim((string) $request->query('q', '')),
-            'servicio' => (string) $request->query('servicio', ''),
-            'estado' => (string) $request->query('estado', ''),
-            'responsable' => (string) $request->query('responsable', ''),
+            'servicio' => (string) ($comunes['servicio'] ?? ''),
+            'estado' => (string) (Estado::tryFrom((string) $request->query('estado', ''))?->value ?? ''),
+            'responsable' => (string) ($comunes['responsable'] ?? ''),
+            'origen' => (string) ($comunes['origen'] ?? ''),
+            'desde' => (string) ($comunes['desde'] ?? ''),
+            'hasta' => (string) ($comunes['hasta'] ?? ''),
+            'grupo' => (string) ($comunes['grupo'] ?? ''),
         ];
     }
 
@@ -47,12 +54,13 @@ class ProspectoController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM para que Excel lea bien las tildes
             fputcsv($out, ['ID', 'Nombre', 'Empresa', 'Teléfono', 'Correo', 'Servicio', 'Origen', 'Valor estimado (S/)',
-                'Estado', 'Próximo seguimiento', 'Hora', 'Responsable', 'Motivo de pérdida', 'Registrado']);
+                'Estado', 'Próximo seguimiento', 'Hora', 'Responsable', 'Contactos', 'Último contacto', 'Motivo de pérdida', 'Registrado']);
             foreach ($consulta->lazy(200) as $p) {
                 fputcsv($out, [
                     $p->id, $p->nombre, $p->empresa, $p->telefono, $p->email, $p->servicio->label(), $p->origen->label(),
                     number_format((float) $p->valor_estimado, 2, '.', ''), $p->estado->label(),
-                    $p->proximo_seguimiento?->toDateString(), $p->hora_seguimiento ? substr($p->hora_seguimiento, 0, 5) : null, $p->responsable?->name, $p->motivo_perdida,
+                    $p->proximo_seguimiento?->toDateString(), $p->hora_seguimiento ? substr($p->hora_seguimiento, 0, 5) : null, $p->responsable?->name,
+                    $p->contactos_equipo, $p->ultimo_contacto_equipo ? substr((string) $p->ultimo_contacto_equipo, 0, 10) : null, $p->motivo_perdida,
                     $p->created_at?->toDateString(),
                 ]);
             }
