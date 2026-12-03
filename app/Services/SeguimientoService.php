@@ -7,6 +7,7 @@ use App\Enums\Medio;
 use App\Enums\Origen;
 use App\Enums\Servicio;
 use App\Exceptions\ReglaNegocioException;
+use App\Mail\AvisoAsignacion;
 use App\Models\Contacto;
 use App\Models\HistorialEstado;
 use App\Models\Prospecto;
@@ -15,6 +16,8 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
@@ -244,8 +247,10 @@ class SeguimientoService
     }
 
     /**
-     * Asigna o cambia el responsable, en cualquier estado de la oportunidad (también en plena
-     * negociación). Deja constancia en el historial. Devuelve false si no hubo cambio.
+     * Asigna o cambia el responsable de una oportunidad abierta (también en plena negociación).
+     * Una venta ganada o perdida ya finalizó: su responsable no cambia (hay que reabrirla antes).
+     * Deja constancia en el historial y avisa por correo al nuevo responsable.
+     * Devuelve false si no hubo cambio.
      */
     public function asignarResponsable(Prospecto $p, int|string|null $responsableId, ?User $usuario = null, CarbonInterface|string|null $hoy = null): bool
     {
@@ -262,6 +267,12 @@ class SeguimientoService
         if ($anterior?->id === $nuevo?->id) {
             return false;
         }
+        if ($p->estaCerrado()) {
+            throw new ReglaNegocioException(
+                "La venta ya finalizó ({$p->estado->label()}): no se puede cambiar el responsable. Si hace falta, reabra la oportunidad.",
+                'responsable_id'
+            );
+        }
 
         DB::transaction(function () use ($p, $anterior, $nuevo, $usuario, $hoy) {
             $p->responsable_id = $nuevo?->id;
@@ -270,8 +281,27 @@ class SeguimientoService
             $this->registrarHistorial($p, $p->estado, $p->estado,
                 'Responsable: '.($anterior?->name ?? 'Sin asignar').' → '.($nuevo?->name ?? 'Sin asignar'), $usuario, $hoy);
         });
+        $this->avisarAsignacion($p, $anterior?->name, $usuario);
 
         return true;
+    }
+
+    /**
+     * Correo al responsable del prospecto avisándole que se le asignó. No se envía si no hay
+     * responsable ni si quien asigna es el mismo responsable. Un fallo de correo no interrumpe nada.
+     */
+    public function avisarAsignacion(Prospecto $p, ?string $anterior = null, ?User $asignadoPor = null): void
+    {
+        $p->loadMissing('responsable');
+        $nuevo = $p->responsable;
+        if (! $nuevo || $nuevo->id === $asignadoPor?->id) {
+            return;
+        }
+        try {
+            Mail::to($nuevo)->send(new AvisoAsignacion($p, $anterior, $asignadoPor));
+        } catch (Throwable $e) {
+            Log::warning("No se pudo enviar el aviso de asignación a {$nuevo->email}: {$e->getMessage()}");
+        }
     }
 
     public function eliminarProspecto(Prospecto $p): void

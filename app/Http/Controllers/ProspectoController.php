@@ -76,6 +76,7 @@ class ProspectoController extends Controller
         $datos['responsable_id'] = $user->can('asignar', Prospecto::class) ? ($datos['responsable_id'] ?? null) : $user->id;
 
         $p = $this->svc->crearProspecto($datos, $user);
+        $this->svc->avisarAsignacion($p, null, $user);
 
         return redirect()->route('prospectos.show', $p)->with('ok', "Prospecto #{$p->id} {$p->nombre} registrado.");
     }
@@ -96,14 +97,15 @@ class ProspectoController extends Controller
         return view('prospectos.edit', [
             'prospecto' => $prospecto,
             'usuarios' => User::orderBy('name')->get(['id', 'name']),
-            'puedeAsignar' => $request->user()->can('asignar', Prospecto::class),
+            // Una venta ganada o perdida ya finalizó: su responsable no cambia
+            'puedeAsignar' => $request->user()->can('asignar', Prospecto::class) && $prospecto->estado->esAbierto(),
         ]);
     }
 
     public function update(UpdateProspectoRequest $request, Prospecto $prospecto): RedirectResponse
     {
         $datos = $request->validated();
-        if (! $request->user()->can('asignar', Prospecto::class)) {
+        if (! $request->user()->can('asignar', Prospecto::class) || $prospecto->estado->esCerrado()) {
             unset($datos['responsable_id']);
         } else {
             $datos['responsable_id'] = $datos['responsable_id'] ?? null;

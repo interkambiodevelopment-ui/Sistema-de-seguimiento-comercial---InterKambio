@@ -11,6 +11,11 @@
     @method('PUT')
     @include('prospectos._campos', ['p' => $prospecto, 'conSeguimiento' => false])
     <p class="small text-muted mt-3 mb-0">El estado y la fecha de seguimiento se cambian desde la ficha (registrar contacto, reprogramar, etc.).</p>
+    @if ($prospecto->estado->esCerrado())
+        @can('asignar', App\Models\Prospecto::class)
+            <p class="small text-muted mt-1 mb-0">Responsable: {{ $prospecto->responsable?->name ?? 'Sin asignar' }}. No se puede cambiar porque la venta ya finalizó ({{ $prospecto->estado->label() }}).</p>
+        @endcan
+    @endif
     <div class="mt-4 d-flex gap-2">
         <button class="btn btn-primary">Guardar cambios</button>
         <a href="{{ route('prospectos.show', $prospecto) }}" class="btn btn-outline-secondary">Cancelar</a>

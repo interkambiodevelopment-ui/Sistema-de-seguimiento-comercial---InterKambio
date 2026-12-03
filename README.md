@@ -28,7 +28,7 @@ cuyas 17 pruebas están portadas a [`tests/Unit/SeguimientoServiceTest.php`](tes
 | WhatsApp | Botón **WhatsApp** en la ficha: abre WhatsApp (web o app) con el número y un mensaje de seguimiento ya escrito, mediante un enlace `wa.me` (sin API ni costo). Después de escribirle, registre el contacto en la ficha |
 | Formulario de interkambio.pe | `POST /api/formulario` (con token) recibe cada mensaje del formulario «Contáctanos». Persona nueva → prospecto «Formulario web», asignado por turnos entre vendedores. Persona que ya existe → «mensaje del cliente» en su ficha, sin cambiar el estado. Aviso por correo al responsable y a los admin. Ver [integración del formulario](#integración-con-el-formulario-de-interkambiope) |
 
-**Permisos.** El *admin* ve y edita todo, asigna o cambia responsables en cualquier estado (desde la tarjeta **Datos** de la ficha o desde **Editar**; el cambio queda en el historial), elimina prospectos y gestiona
+**Permisos.** El *admin* ve y edita todo, asigna o cambia responsables mientras la oportunidad está abierta, también en plena negociación (desde la tarjeta **Datos** de la ficha o desde **Editar**; el cambio queda en el historial y el nuevo responsable recibe un correo). Una venta ganada o perdida ya finalizó y su responsable no cambia, salvo que se reabra. El admin también elimina prospectos y gestiona
 usuarios. El *vendedor* ve y edita sus prospectos y los que no tienen responsable. Lo que
 registra un vendedor queda a su cargo.
 
