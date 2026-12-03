@@ -38,7 +38,7 @@ Si en el futuro se agregan campos al formulario, también se reconocen con estos
 |---|---|---|
 | Teléfono | `your-phone` | `[tel your-phone placeholder "Tu teléfono / WhatsApp"]` |
 | Empresa | `your-company` | `[text your-company placeholder "Tu empresa"]` |
-| Servicio | `your-service` | `[select your-service "Diseño web" "Tienda virtual" "Catálogo con WhatsApp" "Aplicación web a medida" "Marketing digital" "Posicionamiento SEO" "Correos corporativos"]` |
+| Servicio | `your-service` | `[select your-service "Diseño web" "Tienda virtual" "Catálogo con WhatsApp" "Aplicación web a medida" "Marketing digital" "Posicionamiento SEO" "Correos corporativos" "Soporte TI (presencial y remoto)" "Consultoría informática" "Configuración de firewall" "Cableado de red" "Auditoría de ciberseguridad" "Implementación de VPN"]` |
 
 Para el servicio, use exactamente esas etiquetas (no importan mayúsculas ni tildes). Si el
 formulario no envía un servicio, o envía otro, el prospecto se registra con un servicio por

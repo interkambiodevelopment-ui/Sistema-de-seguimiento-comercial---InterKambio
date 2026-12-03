@@ -19,6 +19,7 @@ class EnumsYEsquemaTest extends TestCase
         $this->assertSame([
             'Diseño web', 'Tienda virtual', 'Catálogo con WhatsApp', 'Aplicación web a medida',
             'Marketing digital', 'Posicionamiento SEO', 'Correos corporativos',
+            'Soporte TI (presencial y remoto)', 'Consultoría informática', 'Configuración de firewall', 'Cableado de red', 'Auditoría de ciberseguridad', 'Implementación de VPN',
         ], array_values(Servicio::opciones()));
         $this->assertSame(['WhatsApp', 'Formulario web', 'Llamada', 'Correo', 'Redes sociales', 'Referido', 'Otro'],
             array_values(Origen::opciones()));

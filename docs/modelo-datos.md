@@ -83,6 +83,12 @@ En la base se guarda el valor (columna izquierda) y en pantalla se muestra la et
 | `marketing_digital` | Marketing digital |
 | `seo` | Posicionamiento SEO |
 | `correos_corporativos` | Correos corporativos |
+| `soporte_ti` | Soporte TI (presencial y remoto) |
+| `consultoria_informatica` | Consultoría informática |
+| `configuracion_firewall` | Configuración de firewall |
+| `cableado_red` | Cableado de red |
+| `auditoria_ciberseguridad` | Auditoría de ciberseguridad |
+| `implementacion_vpn` | Implementación de VPN |
 
 | Estado | Etiqueta | | Origen | Etiqueta | | Medio | Etiqueta |
 |---|---|---|---|---|---|---|---|

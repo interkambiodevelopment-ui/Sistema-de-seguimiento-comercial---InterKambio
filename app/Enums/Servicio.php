@@ -13,6 +13,12 @@ enum Servicio: string
     case MarketingDigital = 'marketing_digital';
     case PosicionamientoSeo = 'seo';
     case CorreosCorporativos = 'correos_corporativos';
+    case SoporteTi = 'soporte_ti';
+    case ConsultoriaInformatica = 'consultoria_informatica';
+    case ConfiguracionFirewall = 'configuracion_firewall';
+    case CableadoRed = 'cableado_red';
+    case AuditoriaCiberseguridad = 'auditoria_ciberseguridad';
+    case ImplementacionVpn = 'implementacion_vpn';
 
     public function label(): string
     {
@@ -24,6 +30,12 @@ enum Servicio: string
             self::MarketingDigital => 'Marketing digital',
             self::PosicionamientoSeo => 'Posicionamiento SEO',
             self::CorreosCorporativos => 'Correos corporativos',
+            self::SoporteTi => 'Soporte TI (presencial y remoto)',
+            self::ConsultoriaInformatica => 'Consultoría informática',
+            self::ConfiguracionFirewall => 'Configuración de firewall',
+            self::CableadoRed => 'Cableado de red',
+            self::AuditoriaCiberseguridad => 'Auditoría de ciberseguridad',
+            self::ImplementacionVpn => 'Implementación de VPN',
         };
     }
 }

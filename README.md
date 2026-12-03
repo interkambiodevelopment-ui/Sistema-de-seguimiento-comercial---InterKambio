@@ -19,7 +19,7 @@ cuyas 17 pruebas están portadas a [`tests/Unit/SeguimientoServiceTest.php`](tes
 | Requerimiento | Dónde está |
 |---|---|
 | Registrar prospectos | **+ Nuevo prospecto**: valida los datos y rechaza duplicados por correo o teléfono |
-| Clasificar por servicio | Diseño web, Tienda virtual, Catálogo con WhatsApp, Aplicación web a medida, Marketing digital, Posicionamiento SEO, Correos corporativos. Filtro en **Prospectos** y conteo en **Embudo** |
+| Clasificar por servicio | Diseño web, Tienda virtual, Catálogo con WhatsApp, Aplicación web a medida, Marketing digital, Posicionamiento SEO, Correos corporativos, Soporte TI (presencial y remoto), Consultoría informática, Configuración de firewall, Cableado de red, Auditoría de ciberseguridad, Implementación de VPN. Filtro en **Prospectos** y conteo en **Embudo** |
 | Registrar contactos y fechas de seguimiento | Ficha del prospecto → **Registrar contacto realizado** |
 | Recordatorios | **Inicio** (vencidos, para hoy, próximos, estancados, sin fecha), comando `seguimiento:recordatorios` y correo diario a las 8:00 |
 | Estado de cada oportunidad | Ficha: estado, situación del seguimiento, días sin contacto, días en el embudo, historiales |
