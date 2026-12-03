@@ -33,6 +33,7 @@ erDiagram
         string estado "enum Estado"
         text notas
         date proximo_seguimiento "NULL si está cerrada · índice"
+        time hora_seguimiento "opcional; solo con fecha elegida"
         string motivo_perdida "obligatorio si Perdido"
         bigint responsable_id FK "users · NULL = visible para todos"
         timestamps created_at_updated_at
@@ -45,6 +46,7 @@ erDiagram
         string medio "enum Medio"
         text resumen "obligatorio"
         date proximo_seguimiento
+        time hora_seguimiento "opcional"
         timestamps created_at_updated_at
     }
     historial_estados {

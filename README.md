@@ -20,7 +20,7 @@ cuyas 17 pruebas están portadas a [`tests/Unit/SeguimientoServiceTest.php`](tes
 |---|---|
 | Registrar prospectos | **+ Nuevo prospecto**: valida los datos y rechaza duplicados por correo o teléfono |
 | Clasificar por servicio | Diseño web, Tienda virtual, Catálogo con WhatsApp, Aplicación web a medida, Marketing digital, Posicionamiento SEO, Correos corporativos, Soporte TI (presencial y remoto), Consultoría informática, Configuración de firewall, Cableado de red, Auditoría de ciberseguridad, Implementación de VPN. Filtro en **Prospectos** y conteo en **Embudo** |
-| Registrar contactos y fechas de seguimiento | Ficha del prospecto → **Registrar contacto realizado** |
+| Registrar contactos y fechas de seguimiento | Ficha del prospecto → **Registrar contacto realizado**. El próximo seguimiento lleva fecha y, si se quiere, **hora** (también al reprogramar y en el primer seguimiento de un prospecto nuevo). La hora solo se guarda junto con una fecha elegida; si la fecha se calcula sola o se reprograma sin hora, queda sin hora. En **Hoy** los seguimientos del día se ordenan por hora |
 | Recordatorios | **Inicio** (vencidos, para hoy, próximos, estancados, sin fecha), comando `seguimiento:recordatorios` y correo diario a las 8:00 |
 | Estado de cada oportunidad | Ficha: estado, situación del seguimiento, días sin contacto, días en el embudo, historiales |
 | Usuarios y responsables | Login con correo y contraseña; roles `admin` y `vendedor`; un responsable por prospecto |

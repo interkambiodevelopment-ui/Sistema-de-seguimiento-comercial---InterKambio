@@ -86,7 +86,7 @@
                     <td>@include('partials.estado', ['estado' => $p->estado])</td>
                     <td class="text-end text-nowrap">{{ soles($p->valor_estimado) }}</td>
                     <td class="text-nowrap">
-                        {{ fecha_corta($p->proximo_seguimiento) }} @if ($vencido)<span class="ik-pill ik-pill-danger ms-1">vencido</span>@endif
+                        {{ seguimiento_texto($p->proximo_seguimiento, $p->hora_seguimiento) }} @if ($vencido)<span class="ik-pill ik-pill-danger ms-1">vencido</span>@endif
                     </td>
                     <td>{{ $p->responsable?->name ?? 'Sin asignar' }}</td>
                     <td class="small">{{ $p->origen->label() }}</td>

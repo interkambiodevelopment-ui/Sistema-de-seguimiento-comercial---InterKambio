@@ -138,7 +138,7 @@
                         @else <span class="text-muted">Nunca</span> @endif
                     </td>
                     <td class="text-nowrap small">
-                        {{ fecha_corta($p->proximo_seguimiento) }}
+                        {{ seguimiento_texto($p->proximo_seguimiento, $p->hora_seguimiento) }}
                         @if ($r['grupos']['vencidos'])<span class="ik-pill ik-pill-danger ms-1">vencido</span>@endif
                     </td>
                     <td class="small">{{ $p->responsable?->name ?? 'Sin asignar' }}</td>

@@ -25,6 +25,7 @@ class StoreContactoRequest extends FormRequest
             'resumen' => ['required', 'string', 'max:5000'],
             'fecha' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'proximo_seguimiento' => ['nullable', 'date_format:Y-m-d'],
+            'hora_seguimiento' => ['nullable', 'date_format:H:i'],
             'nuevo_estado' => ['nullable', Rule::in($permitidos)],
         ];
     }
@@ -33,6 +34,7 @@ class StoreContactoRequest extends FormRequest
     {
         return [
             'fecha.before_or_equal' => 'La fecha del contacto no puede ser futura.',
+            'hora_seguimiento.date_format' => 'La hora debe tener el formato HH:MM (por ejemplo 15:30).',
             'nuevo_estado.in' => 'Elija un estado abierto o Ganado. Para Perdido use «Marcar como perdido».',
         ];
     }

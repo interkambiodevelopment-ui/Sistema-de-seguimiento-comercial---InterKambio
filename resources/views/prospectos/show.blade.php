@@ -48,6 +48,11 @@
         default => 'Contacto por '.($m === Medio::Whatsapp ? 'WhatsApp' : mb_strtolower($m->label())),
     };
 
+    $sufijoSituacion = match (true) {
+        $p->estado->esAbierto() && (bool) $p->hora_seguimiento => ' a las '.hora_corta($p->hora_seguimiento),
+        $p->estado === Estado::Perdido && (bool) $p->motivo_perdida => ': '.$p->motivo_perdida,
+        default => '',
+    };
     $estadoContacto = $old('contacto', 'nuevo_estado', $p->estado === Estado::Nuevo ? Estado::Contactado->value : $p->estado->value);
     $puedeEditar = auth()->user()->can('update', $p);
 @endphp
@@ -102,7 +107,7 @@
             @endif
         </div>
         <span class="ik-pill {{ $clasePill }}">
-            {{ $situacion }}@if ($p->estado === Estado::Perdido && $p->motivo_perdida): {{ $p->motivo_perdida }}@endif
+            {{ $situacion.$sufijoSituacion }}
         </span>
     </div>
 </div>
@@ -152,20 +157,28 @@
                                               class="form-control @if ($errors->contacto->has('resumen')) is-invalid @endif">{{ $old('contacto', 'resumen') }}</textarea>
                                     @if ($errors->contacto->has('resumen'))<div class="invalid-feedback">{{ $errors->contacto->first('resumen') }}</div>@endif
                                 </div>
-                                <div class="col-sm-5">
+                                <div class="col-7 col-sm-4">
                                     <label class="form-label" for="c_seg">Próximo seguimiento</label>
                                     <input type="date" id="c_seg" name="proximo_seguimiento"
                                            value="{{ $old('contacto', 'proximo_seguimiento') }}"
                                            class="form-control @if ($errors->contacto->has('proximo_seguimiento')) is-invalid @endif">
                                     @if ($errors->contacto->has('proximo_seguimiento'))<div class="invalid-feedback">{{ $errors->contacto->first('proximo_seguimiento') }}</div>@endif
                                 </div>
-                                <div class="col-sm-7 d-flex align-items-end justify-content-sm-end">
+                                <div class="col-5 col-sm-3">
+                                    <label class="form-label" for="c_hora">Hora <span class="text-muted fw-normal">(opcional)</span></label>
+                                    <input type="time" id="c_hora" name="hora_seguimiento"
+                                           value="{{ $old('contacto', 'hora_seguimiento') }}"
+                                           class="form-control @if ($errors->contacto->has('hora_seguimiento')) is-invalid @endif">
+                                    @if ($errors->contacto->has('hora_seguimiento'))<div class="invalid-feedback">{{ $errors->contacto->first('hora_seguimiento') }}</div>@endif
+                                </div>
+                                <div class="col-sm-5 d-flex align-items-end justify-content-sm-end">
                                     <button class="btn btn-primary px-4">Guardar contacto</button>
                                 </div>
                                 <div class="col-12 form-text mt-1">
                                     Si dejas la fecha vacía se calcula sola: Contactado +{{ dias_texto(Estado::Contactado->diasSeguimiento()) }},
                                     Cotización enviada +{{ dias_texto(Estado::CotizacionEnviada->diasSeguimiento()) }},
                                     Negociación +{{ dias_texto(Estado::Negociacion->diasSeguimiento()) }}. Ganado no lleva seguimiento.
+                                    La hora es opcional y solo se guarda si eliges la fecha.
                                 </div>
                             </div>
                         </form>
@@ -217,7 +230,7 @@
                                 <div class="fecha">{{ Str::ucfirst($c->fecha->translatedFormat('D j \d\e F')) }}</div>
                                 <div class="detalle mt-1">{{ $c->resumen }}</div>
                                 <div class="meta mt-1">
-                                    @if ($c->proximo_seguimiento)Siguiente seguimiento: {{ fecha_corta($c->proximo_seguimiento) }} · @endif
+                                    @if ($c->proximo_seguimiento)Siguiente seguimiento: {{ seguimiento_texto($c->proximo_seguimiento, $c->hora_seguimiento) }} · @endif
                                     {{ $c->medio->esEntrante() ? 'Cliente (web)' : 'por '.($c->usuario?->name ?? '—') }}
                                 </div>
                             </li>
@@ -283,7 +296,7 @@
                         <div class="ik-field-label">Días sin contacto</div>
                         <div class="valor">{{ $dias_sin_contacto }} <span class="text-muted small">· último el {{ fecha_corta($ultimo_contacto) }}</span></div>
                     </div>
-                    <div class="ik-dato"><div class="ik-field-label">Próximo seguimiento</div><div class="valor">{{ fecha_corta($p->proximo_seguimiento) }}</div></div>
+                    <div class="ik-dato"><div class="ik-field-label">Próximo seguimiento</div><div class="valor">{{ seguimiento_texto($p->proximo_seguimiento, $p->hora_seguimiento) }}</div></div>
                 @endif
                 @if ($p->motivo_perdida)
                     <div class="ik-dato"><div class="ik-field-label text-danger">Motivo de pérdida</div><div class="valor text-danger">{{ $p->motivo_perdida }}</div></div>
@@ -309,13 +322,26 @@
                     <form method="POST" action="{{ route('prospectos.reprogramar', $p) }}">
                         @csrf @method('PATCH')
                         <input type="hidden" name="_form" value="reprogramar">
-                        <label class="form-label" for="r_fecha">Nueva fecha</label>
-                        <input type="date" id="r_fecha" name="proximo_seguimiento" min="{{ today()->toDateString() }}" required
-                               value="{{ $old('reprogramar', 'proximo_seguimiento', $p->proximo_seguimiento?->toDateString()) }}"
-                               class="form-control @if ($errors->reprogramar->has('proximo_seguimiento')) is-invalid @endif">
-                        @if ($errors->reprogramar->has('proximo_seguimiento'))
-                            <div class="invalid-feedback">{{ $errors->reprogramar->first('proximo_seguimiento') }}</div>
-                        @endif
+                        <div class="row g-2">
+                            <div class="col-7">
+                                <label class="form-label" for="r_fecha">Nueva fecha</label>
+                                <input type="date" id="r_fecha" name="proximo_seguimiento" min="{{ today()->toDateString() }}" required
+                                       value="{{ $old('reprogramar', 'proximo_seguimiento', $p->proximo_seguimiento?->toDateString()) }}"
+                                       class="form-control @if ($errors->reprogramar->has('proximo_seguimiento')) is-invalid @endif">
+                                @if ($errors->reprogramar->has('proximo_seguimiento'))
+                                    <div class="invalid-feedback">{{ $errors->reprogramar->first('proximo_seguimiento') }}</div>
+                                @endif
+                            </div>
+                            <div class="col-5">
+                                <label class="form-label" for="r_hora">Hora</label>
+                                <input type="time" id="r_hora" name="hora_seguimiento"
+                                       value="{{ $old('reprogramar', 'hora_seguimiento', $p->hora_seguimiento ? substr($p->hora_seguimiento, 0, 5) : '') }}"
+                                       class="form-control @if ($errors->reprogramar->has('hora_seguimiento')) is-invalid @endif">
+                                @if ($errors->reprogramar->has('hora_seguimiento'))
+                                    <div class="invalid-feedback">{{ $errors->reprogramar->first('hora_seguimiento') }}</div>
+                                @endif
+                            </div>
+                        </div>
                         <div class="d-flex gap-2 mt-3">
                             <button class="btn btn-outline-primary flex-fill">Reprogramar</button>
                             <button type="button" class="btn btn-outline-danger flex-fill" data-bs-toggle="modal" data-bs-target="#modal-perdido">Marcar perdido</button>

@@ -79,6 +79,26 @@ class SeguimientoService
         return Estado::tryFrom($valor) ?? throw new ReglaNegocioException("Estado no válido: '{$valor}'", $campo);
     }
 
+    /**
+     * Hora opcional del seguimiento: "HH:MM" (o "HH:MM:SS"); vacía → null.
+     * Solo tiene sentido con una fecha elegida a mano: sin fecha no se acepta.
+     */
+    private function hora(mixed $valor, bool $hayFecha): ?string
+    {
+        $v = trim((string) ($valor ?? ''));
+        if ($v === '') {
+            return null;
+        }
+        if (! preg_match('/^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$/', $v)) {
+            throw new ReglaNegocioException("Hora no válida: '{$v}' (use HH:MM, por ejemplo 15:30)", 'hora_seguimiento');
+        }
+        if (! $hayFecha) {
+            throw new ReglaNegocioException('Indique también la fecha del próximo seguimiento para poner una hora', 'hora_seguimiento');
+        }
+
+        return substr($v, 0, 5);
+    }
+
     private function registrarHistorial(Prospecto $p, ?Estado $anterior, Estado $nuevo, ?string $nota, ?User $usuario, CarbonImmutable $fecha): void
     {
         HistorialEstado::create([
@@ -197,7 +217,8 @@ class SeguimientoService
      * Registra un prospecto nuevo en estado Nuevo con su primer seguimiento.
      *
      * $datos: nombre, servicio, empresa, telefono, email, origen, valor_estimado, notas,
-     *         proximo_seguimiento (AAAA-MM-DD, opcional; por defecto mañana), responsable_id.
+     *         proximo_seguimiento (AAAA-MM-DD, opcional; por defecto mañana),
+     *         hora_seguimiento (HH:MM, opcional; solo con fecha elegida), responsable_id.
      */
     public function crearProspecto(array $datos, ?User $usuario = null, CarbonInterface|string|null $hoy = null): Prospecto
     {
@@ -211,11 +232,13 @@ class SeguimientoService
         if ($seg->lt($hoy)) {
             throw new ReglaNegocioException('La fecha de seguimiento no puede ser anterior a hoy', 'proximo_seguimiento');
         }
+        $hora = $this->hora($datos['hora_seguimiento'] ?? null, $segValor !== null && $segValor !== '');
 
-        return DB::transaction(function () use ($limpio, $seg, $datos, $usuario, $hoy) {
+        return DB::transaction(function () use ($limpio, $seg, $hora, $datos, $usuario, $hoy) {
             $p = new Prospecto($limpio + [
                 'estado' => Estado::Nuevo,
                 'proximo_seguimiento' => $seg->toDateString(),
+                'hora_seguimiento' => $hora,
                 'responsable_id' => ($datos['responsable_id'] ?? null) ?: null,
             ]);
             // La fecha de registro sigue a "hoy" (permite cargar datos de ejemplo con fechas relativas)
@@ -315,6 +338,7 @@ class SeguimientoService
      * Registra un contacto realizado y programa el siguiente seguimiento.
      *
      * $datos: medio, resumen, fecha (opcional, por defecto hoy), proximo_seguimiento (opcional),
+     *         hora_seguimiento (opcional, HH:MM; solo junto con una fecha elegida),
      *         nuevo_estado (opcional: cualquier estado abierto o Ganado).
      *
      * @return CarbonImmutable|null fecha del próximo seguimiento (null si quedó Ganado)
@@ -353,18 +377,21 @@ class SeguimientoService
         }
 
         $segValor = $datos['proximo_seguimiento'] ?? null;
+        $hora = null;
         if ($estado === Estado::Ganado) {
-            $seg = null;
+            $seg = null;                             // Ganado no lleva seguimiento (ni fecha ni hora)
         } elseif ($segValor !== null && $segValor !== '') {
             $seg = $this->fecha($segValor, 'fecha de seguimiento', 'proximo_seguimiento');
             if ($seg->lte($fecha)) {
                 throw new ReglaNegocioException('El próximo seguimiento debe ser posterior a la fecha del contacto', 'proximo_seguimiento');
             }
+            $hora = $this->hora($datos['hora_seguimiento'] ?? null, true);
         } else {
+            $this->hora($datos['hora_seguimiento'] ?? null, false);   // hora sin fecha: se rechaza
             $seg = $fecha->addDays($estado->diasSeguimiento());
         }
 
-        DB::transaction(function () use ($p, $usuario, $fecha, $medio, $resumen, $seg, $estado, $anterior, $hoy) {
+        DB::transaction(function () use ($p, $usuario, $fecha, $medio, $resumen, $seg, $hora, $estado, $anterior, $hoy) {
             Contacto::create([
                 'prospecto_id' => $p->id,
                 'user_id' => $usuario?->id,
@@ -372,12 +399,14 @@ class SeguimientoService
                 'medio' => $medio,
                 'resumen' => $resumen,
                 'proximo_seguimiento' => $seg?->toDateString(),
+                'hora_seguimiento' => $hora,
             ]);
             if ($estado !== $anterior) {
                 $this->registrarHistorial($p, $anterior, $estado, 'Tras contacto', $usuario, $hoy);
             }
             $p->estado = $estado;
             $p->proximo_seguimiento = $seg?->toDateString();
+            $p->hora_seguimiento = $hora;
             $p->save();
         });
 
@@ -403,15 +432,17 @@ class SeguimientoService
         }
 
         $seg = $p->proximo_seguimiento?->toDateString();
+        $hora = $p->hora_seguimiento;
         if ($nuevo->esCerrado()) {
-            $seg = null;
+            [$seg, $hora] = [null, null];
         } elseif ($anterior->esCerrado()) {          // reabrir
-            $seg = $hoy->addDays($nuevo->diasSeguimiento())->toDateString();
+            [$seg, $hora] = [$hoy->addDays($nuevo->diasSeguimiento())->toDateString(), null];
         }
 
-        DB::transaction(function () use ($p, $nuevo, $anterior, $seg, $motivo, $usuario, $hoy) {
+        DB::transaction(function () use ($p, $nuevo, $anterior, $seg, $hora, $motivo, $usuario, $hoy) {
             $p->estado = $nuevo;
             $p->proximo_seguimiento = $seg;
+            $p->hora_seguimiento = $hora;
             $p->motivo_perdida = $nuevo === Estado::Perdido ? $motivo : null;
             $p->save();
             $this->registrarHistorial($p, $anterior, $nuevo, $motivo, $usuario, $hoy);
@@ -441,7 +472,8 @@ class SeguimientoService
         $this->cambiarEstado($p, $nuevo, '', $usuario, $hoy);
     }
 
-    public function reprogramar(Prospecto $p, CarbonInterface|string $fecha, CarbonInterface|string|null $hoy = null): void
+    /** Cambia la fecha (y la hora opcional) del próximo seguimiento. Sin hora, la hora anterior se borra. */
+    public function reprogramar(Prospecto $p, CarbonInterface|string $fecha, CarbonInterface|string|null $hoy = null, ?string $hora = null): void
     {
         $hoy = $this->hoy($hoy);
         $p->refresh();
@@ -453,6 +485,7 @@ class SeguimientoService
             throw new ReglaNegocioException('La fecha de seguimiento no puede ser anterior a hoy', 'proximo_seguimiento');
         }
         $p->proximo_seguimiento = $f->toDateString();
+        $p->hora_seguimiento = $this->hora($hora, true);
         $p->save();
     }
 
@@ -484,6 +517,7 @@ class SeguimientoService
                 $manana = $hoy->addDays((int) config('seguimiento.dias_primer_contacto', 1));
                 if (! $p->proximo_seguimiento || $p->proximo_seguimiento->gt($manana)) {
                     $p->proximo_seguimiento = $manana->toDateString();
+                    $p->hora_seguimiento = null;
                     $p->save();
                 }
             }
@@ -515,6 +549,8 @@ class SeguimientoService
             ->abiertos()
             ->with('responsable')
             ->orderBy('proximo_seguimiento')
+            ->orderByRaw('hora_seguimiento IS NULL')
+            ->orderBy('hora_seguimiento')
             ->orderByDesc('valor_estimado')
             ->orderBy('id')
             ->get();

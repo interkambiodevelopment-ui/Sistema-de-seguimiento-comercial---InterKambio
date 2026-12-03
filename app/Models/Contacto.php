@@ -10,7 +10,7 @@ class Contacto extends Model
 {
     protected $table = 'contactos';
 
-    protected $fillable = ['prospecto_id', 'user_id', 'fecha', 'medio', 'resumen', 'proximo_seguimiento'];
+    protected $fillable = ['prospecto_id', 'user_id', 'fecha', 'medio', 'resumen', 'proximo_seguimiento', 'hora_seguimiento'];
 
     protected function casts(): array
     {

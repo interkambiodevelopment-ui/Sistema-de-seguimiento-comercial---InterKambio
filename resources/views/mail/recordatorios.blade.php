@@ -20,7 +20,7 @@ $limpiar = fn ($t) => str_replace(['|', "\n", "\r"], ['/', ' ', ' '], (string) $
 | Prospecto | Servicio | Estado | Seguimiento | Contacto |
 |:--|:--|:--|:--|:--|
 @foreach ($grupos[$clave] as $r)
-| [#{{ $r->prospecto->id }} {{ $limpiar($r->prospecto->nombre) }}]({{ route('prospectos.show', $r->prospecto) }}){{ $r->prospecto->empresa ? ' · '.$limpiar($r->prospecto->empresa) : '' }}{{ $r->prospecto->responsable ? '' : ' (sin asignar)' }} | {{ $r->prospecto->servicio->label() }} | {{ $r->prospecto->estado->label() }} | {{ fecha_corta($r->prospecto->proximo_seguimiento) }}{{ $clave === 'vencidos' ? ' ('.$r->diasRetraso.' d de retraso)' : '' }}{{ $clave === 'estancados' ? ' ('.$r->diasSinContacto.' d sin contacto)' : '' }} | {{ $limpiar($r->prospecto->telefono ?: $r->prospecto->email ?: '-') }} |
+| [#{{ $r->prospecto->id }} {{ $limpiar($r->prospecto->nombre) }}]({{ route('prospectos.show', $r->prospecto) }}){{ $r->prospecto->empresa ? ' · '.$limpiar($r->prospecto->empresa) : '' }}{{ $r->prospecto->responsable ? '' : ' (sin asignar)' }} | {{ $r->prospecto->servicio->label() }} | {{ $r->prospecto->estado->label() }} | {{ seguimiento_texto($r->prospecto->proximo_seguimiento, $r->prospecto->hora_seguimiento) }}{{ $clave === 'vencidos' ? ' ('.$r->diasRetraso.' d de retraso)' : '' }}{{ $clave === 'estancados' ? ' ('.$r->diasSinContacto.' d sin contacto)' : '' }} | {{ $limpiar($r->prospecto->telefono ?: $r->prospecto->email ?: '-') }} |
 @endforeach
 </x-mail::table>
 

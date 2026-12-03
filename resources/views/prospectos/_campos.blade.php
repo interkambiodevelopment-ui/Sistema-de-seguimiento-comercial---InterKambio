@@ -68,6 +68,12 @@
             @error('proximo_seguimiento') <div class="invalid-feedback">{{ $message }}</div> @enderror
             <div class="form-text">Si lo deja vacío, se programa para mañana.</div>
         </div>
+        <div class="col-md-2">
+            <label for="hora_seguimiento" class="form-label">Hora <span class="text-muted fw-normal">(opcional)</span></label>
+            <input type="time" id="hora_seguimiento" name="hora_seguimiento" value="{{ old('hora_seguimiento') }}"
+                   class="form-control @error('hora_seguimiento') is-invalid @enderror">
+            @error('hora_seguimiento') <div class="invalid-feedback">{{ $message }}</div> @enderror
+        </div>
     @endif
 
     @if ($puedeAsignar)

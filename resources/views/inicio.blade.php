@@ -53,7 +53,7 @@
                                     @if ($r->diasRetraso > 0)
                                         <span class="ik-pill ik-pill-danger">Vencido hace {{ dias_texto($r->diasRetraso) }}</span>
                                     @else
-                                        <span class="ik-pill ik-pill-warning">Para hoy</span>
+                                        <span class="ik-pill ik-pill-warning">Para hoy{{ $p->hora_seguimiento ? ' · '.hora_corta($p->hora_seguimiento) : '' }}</span>
                                     @endif
                                 </div>
                                 <div class="ik-seg-linea mt-1">{{ $p->empresa ? $p->empresa.' · ' : '' }}{{ $p->servicio->label() }}</div>
@@ -90,7 +90,7 @@
                         </div>
                         <div class="flex-grow-1 min-w-0">
                             <div class="fw-bold">{{ $p->nombre }}</div>
-                            <div class="ik-seg-detalle">{{ $p->empresa ? $p->empresa.' · ' : '' }}{{ $p->servicio->label() }}</div>
+                            <div class="ik-seg-detalle">{{ $p->empresa ? $p->empresa.' · ' : '' }}{{ $p->servicio->label() }}@if ($p->hora_seguimiento) · <span class="fw-semibold text-teal">{{ hora_corta($p->hora_seguimiento) }}</span>@endif</div>
                         </div>
                         <div class="text-end d-none d-sm-block">
                             @include('partials.estado', ['estado' => $p->estado])

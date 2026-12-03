@@ -12,7 +12,7 @@ class UpdateProspectoRequest extends StoreProspectoRequest
     public function rules(): array
     {
         $reglas = parent::rules();
-        unset($reglas['proximo_seguimiento']); // la fecha se cambia con "Reprogramar"
+        unset($reglas['proximo_seguimiento'], $reglas['hora_seguimiento']); // fecha y hora se cambian con "Reprogramar"
 
         return $reglas;
     }

@@ -21,6 +21,32 @@ if (! function_exists('fecha_corta')) {
     }
 }
 
+if (! function_exists('hora_corta')) {
+    /** "14:30" o "14:30:00" → "2:30 p. m."; vacío → "" */
+    function hora_corta(?string $hora): string
+    {
+        if (! $hora || ! preg_match('/^(\d{1,2}):(\d{2})/', $hora, $m)) {
+            return '';
+        }
+        $h = (int) $m[1];
+
+        return (($h % 12) ?: 12).':'.$m[2].($h < 12 ? ' a. m.' : ' p. m.');
+    }
+}
+
+if (! function_exists('seguimiento_texto')) {
+    /** Fecha del seguimiento con su hora, si la tiene: "04/12/2026 · 10:30 a. m." */
+    function seguimiento_texto(?CarbonInterface $fecha, ?string $hora = null): string
+    {
+        if (! $fecha) {
+            return '—';
+        }
+        $h = hora_corta($hora);
+
+        return fecha_corta($fecha).($h !== '' ? ' · '.$h : '');
+    }
+}
+
 if (! function_exists('iniciales')) {
     /** Iniciales para el avatar: "Carla Mendoza" → CM, "Administrador" → AD. */
     function iniciales(?string $nombre): string

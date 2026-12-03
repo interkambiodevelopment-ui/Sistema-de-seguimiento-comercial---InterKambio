@@ -17,6 +17,7 @@ class ReprogramarRequest extends FormRequest
     {
         return [
             'proximo_seguimiento' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'hora_seguimiento' => ['nullable', 'date_format:H:i'],
         ];
     }
 
@@ -24,6 +25,7 @@ class ReprogramarRequest extends FormRequest
     {
         return [
             'proximo_seguimiento.after_or_equal' => 'La fecha de seguimiento no puede ser anterior a hoy.',
+            'hora_seguimiento.date_format' => 'La hora debe tener el formato HH:MM (por ejemplo 15:30).',
         ];
     }
 }

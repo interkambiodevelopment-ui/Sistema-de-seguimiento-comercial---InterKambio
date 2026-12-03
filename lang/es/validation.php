@@ -47,6 +47,7 @@ return [
         'valor_estimado' => 'valor estimado',
         'notas' => 'notas',
         'proximo_seguimiento' => 'próximo seguimiento',
+        'hora_seguimiento' => 'hora del seguimiento',
         'responsable_id' => 'responsable',
         'medio' => 'medio',
         'resumen' => 'resumen',

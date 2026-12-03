@@ -68,7 +68,8 @@ class RecordatoriosCommand extends Command
                     'estancados', 'sin_seguimiento' => " — {$r->diasSinContacto} d sin contacto",
                     default => '',
                 };
-                $this->line('  • '.($r->prospecto->proximo_seguimiento?->toDateString() ?? '----------').'  '
+                $hora = $r->prospecto->hora_seguimiento ? substr($r->prospecto->hora_seguimiento, 0, 5) : '     ';
+                $this->line('  • '.($r->prospecto->proximo_seguimiento?->toDateString() ?? '----------').' '.$hora.'  '
                     .self::mensaje($r).$extra);
             }
         }

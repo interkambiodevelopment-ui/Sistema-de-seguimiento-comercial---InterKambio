@@ -21,7 +21,7 @@ class SeguimientoController extends Controller
     public function contacto(StoreContactoRequest $request, Prospecto $prospecto): RedirectResponse
     {
         $seg = $this->svc->registrarContacto($prospecto, $request->validated(), $request->user());
-        $msg = $seg ? 'Contacto registrado. Próximo seguimiento: '.fecha_corta($seg).'.'
+        $msg = $seg ? self::frase('Contacto registrado. Próximo seguimiento: '.seguimiento_texto($seg, $prospecto->fresh()->hora_seguimiento))
             : 'Contacto registrado. La oportunidad quedó como Ganada.';
 
         return redirect()->route('prospectos.show', $prospecto)->with('ok', $msg);
@@ -29,10 +29,11 @@ class SeguimientoController extends Controller
 
     public function reprogramar(ReprogramarRequest $request, Prospecto $prospecto): RedirectResponse
     {
-        $this->svc->reprogramar($prospecto, $request->validated('proximo_seguimiento'));
+        $this->svc->reprogramar($prospecto, $request->validated('proximo_seguimiento'), null, $request->validated('hora_seguimiento'));
+        $p = $prospecto->fresh();
 
         return redirect()->route('prospectos.show', $prospecto)
-            ->with('ok', 'Seguimiento reprogramado para el '.fecha_corta($prospecto->fresh()->proximo_seguimiento).'.');
+            ->with('ok', self::frase('Seguimiento reprogramado para el '.seguimiento_texto($p->proximo_seguimiento, $p->hora_seguimiento)));
     }
 
     public function perdido(MarcarPerdidoRequest $request, Prospecto $prospecto): RedirectResponse
@@ -49,5 +50,11 @@ class SeguimientoController extends Controller
 
         return redirect()->route('prospectos.show', $prospecto)
             ->with('ok', "Oportunidad reabierta como {$p->estado->label()}. Seguimiento: ".fecha_corta($p->proximo_seguimiento).'.');
+    }
+
+    /** Cierra la frase con punto sin duplicarlo ("… 3:30 p. m." ya termina en punto). */
+    private static function frase(string $texto): string
+    {
+        return str_ends_with($texto, '.') ? $texto : $texto.'.';
     }
 }

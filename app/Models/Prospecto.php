@@ -17,7 +17,7 @@ class Prospecto extends Model
 
     protected $fillable = [
         'nombre', 'empresa', 'telefono', 'email', 'servicio', 'origen', 'valor_estimado',
-        'estado', 'notas', 'proximo_seguimiento', 'motivo_perdida', 'responsable_id',
+        'estado', 'notas', 'proximo_seguimiento', 'hora_seguimiento', 'motivo_perdida', 'responsable_id',
     ];
 
     protected function casts(): array

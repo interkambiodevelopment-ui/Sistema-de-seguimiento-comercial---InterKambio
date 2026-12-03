@@ -47,12 +47,12 @@ class ProspectoController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM para que Excel lea bien las tildes
             fputcsv($out, ['ID', 'Nombre', 'Empresa', 'Teléfono', 'Correo', 'Servicio', 'Origen', 'Valor estimado (S/)',
-                'Estado', 'Próximo seguimiento', 'Responsable', 'Motivo de pérdida', 'Registrado']);
+                'Estado', 'Próximo seguimiento', 'Hora', 'Responsable', 'Motivo de pérdida', 'Registrado']);
             foreach ($consulta->lazy(200) as $p) {
                 fputcsv($out, [
                     $p->id, $p->nombre, $p->empresa, $p->telefono, $p->email, $p->servicio->label(), $p->origen->label(),
                     number_format((float) $p->valor_estimado, 2, '.', ''), $p->estado->label(),
-                    $p->proximo_seguimiento?->toDateString(), $p->responsable?->name, $p->motivo_perdida,
+                    $p->proximo_seguimiento?->toDateString(), $p->hora_seguimiento ? substr($p->hora_seguimiento, 0, 5) : null, $p->responsable?->name, $p->motivo_perdida,
                     $p->created_at?->toDateString(),
                 ]);
             }
