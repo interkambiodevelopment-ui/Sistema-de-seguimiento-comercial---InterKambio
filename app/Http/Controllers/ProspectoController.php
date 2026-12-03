@@ -85,9 +85,7 @@ class ProspectoController extends Controller
     {
         $this->authorize('view', $prospecto);
 
-        return view('prospectos.show', $this->svc->consultar($prospecto) + [
-            'usuarios' => User::orderBy('name')->get(['id', 'name']),
-        ]);
+        return view('prospectos.show', $this->svc->consultar($prospecto));
     }
 
     public function edit(Request $request, Prospecto $prospecto): View

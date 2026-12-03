@@ -10,6 +10,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
+/**
+ * El responsable se asigna o cambia desde "Editar" (solo admin y solo con la oportunidad abierta).
+ */
 class ResponsableTest extends TestCase
 {
     use RefreshDatabase;
@@ -36,16 +39,40 @@ class ResponsableTest extends TestCase
         return Prospecto::where('email', $email)->firstOrFail();
     }
 
-    public function test_el_admin_asigna_un_prospecto_sin_responsable_desde_la_ficha(): void
+    /** Guarda el formulario Editar con los mismos datos y el responsable indicado. */
+    private function asignar(Prospecto $p, int|string|null $responsableId, array $cambios = [])
+    {
+        $p->refresh();
+
+        return $this->from("/prospectos/{$p->id}/editar")->put("/prospectos/{$p->id}", $cambios + [
+            'nombre' => $p->nombre, 'empresa' => $p->empresa, 'telefono' => $p->telefono, 'email' => $p->email,
+            'servicio' => $p->servicio->value, 'origen' => $p->origen->value, 'valor_estimado' => (float) $p->valor_estimado,
+            'notas' => $p->notas, 'responsable_id' => $responsableId,
+        ]);
+    }
+
+    private function cambiosDeResponsable(): int
+    {
+        return HistorialEstado::whereColumn('estado_anterior', 'estado_nuevo')->count();
+    }
+
+    public function test_la_ficha_ya_no_tiene_el_selector_y_editar_si(): void
     {
         $p = $this->prospecto('projas@rojasasoc.pe');   // consultora: sin asignar
+        $this->actingAs($this->admin);
 
-        $this->actingAs($this->admin)->get("/prospectos/{$p->id}")->assertOk()
-            ->assertSee('name="responsable_id"', false)->assertSee('Cambiar');
+        $this->get("/prospectos/{$p->id}")->assertOk()
+            ->assertDontSee('name="responsable_id"', false)->assertDontSee('>Cambiar<', false)->assertSee('Sin asignar');
+        $this->get("/prospectos/{$p->id}/editar")->assertOk()
+            ->assertSee('id="responsable_id"', false)->assertSee('se le avisa por correo al nuevo responsable');
+    }
 
-        $this->patch("/prospectos/{$p->id}/responsable", ['responsable_id' => $this->lucia->id])
-            ->assertRedirect("/prospectos/{$p->id}")
-            ->assertSessionHas('ok', 'Ahora el responsable es Lucía Ramos.');
+    public function test_el_admin_asigna_desde_editar_y_queda_en_el_historial(): void
+    {
+        $p = $this->prospecto('projas@rojasasoc.pe');
+
+        $this->actingAs($this->admin)->asignar($p, $this->lucia->id)
+            ->assertRedirect("/prospectos/{$p->id}")->assertSessionHas('ok');
 
         $this->assertSame($this->lucia->id, $p->fresh()->responsable_id);
         $h = HistorialEstado::where('prospecto_id', $p->id)->latest('id')->first();
@@ -61,64 +88,46 @@ class ResponsableTest extends TestCase
         $p = $this->prospecto('msalazar@beltec.pe');     // energía: Negociación, de Lucía
         $antes = $p->only(['estado', 'proximo_seguimiento']);
 
-        $this->actingAs($this->admin)->patch("/prospectos/{$p->id}/responsable", ['responsable_id' => $this->martin->id])
-            ->assertSessionHas('ok', 'Ahora el responsable es Martín Flores.');
+        $this->actingAs($this->admin)->asignar($p, $this->martin->id)->assertRedirect("/prospectos/{$p->id}");
 
         $p->refresh();
         $this->assertSame($this->martin->id, $p->responsable_id);
         $this->assertEquals($antes, $p->only(['estado', 'proximo_seguimiento']));
-        // Lucía ya no lo ve; Martín sí
         $this->actingAs($this->lucia)->get("/prospectos/{$p->id}")->assertForbidden();
         $this->actingAs($this->martin)->get("/prospectos/{$p->id}")->assertOk();
     }
 
-    public function test_quitar_el_responsable_y_repetir_el_mismo_no_ensucia_el_historial(): void
+    public function test_guardar_sin_cambiar_el_responsable_no_ensucia_el_historial(): void
     {
         $p = $this->prospecto('carla@booklovers.pe');
         $this->actingAs($this->admin);
 
-        $this->patch("/prospectos/{$p->id}/responsable", ['responsable_id' => $this->lucia->id])
-            ->assertSessionHas('ok', 'El responsable no cambió.');
-        $this->assertSame(0, HistorialEstado::where('prospecto_id', $p->id)->whereColumn('estado_anterior', 'estado_nuevo')->count());
+        $this->asignar($p, $this->lucia->id, ['notas' => 'Nota corregida']);
+        $this->assertSame(0, $this->cambiosDeResponsable());
+        Mail::assertNothingSent();
 
-        $this->patch("/prospectos/{$p->id}/responsable", ['responsable_id' => ''])
-            ->assertSessionHas('ok', 'El prospecto quedó sin responsable.');
+        $this->asignar($p, '');
         $this->assertNull($p->fresh()->responsable_id);
+        $this->assertSame(1, $this->cambiosDeResponsable());
     }
 
     public function test_el_vendedor_no_puede_cambiar_el_responsable(): void
     {
         $p = $this->prospecto('carla@booklovers.pe');    // de Lucía
 
-        $this->actingAs($this->lucia)->get("/prospectos/{$p->id}")->assertOk()->assertDontSee('name="responsable_id"', false);
-        $this->patch("/prospectos/{$p->id}/responsable", ['responsable_id' => $this->martin->id])
-            ->assertForbidden();
+        $this->actingAs($this->lucia)->get("/prospectos/{$p->id}/editar")->assertOk()->assertDontSee('id="responsable_id"', false);
+        $this->asignar($p, $this->martin->id)->assertRedirect("/prospectos/{$p->id}");
         $this->assertSame($this->lucia->id, $p->fresh()->responsable_id);
+        $this->assertSame(0, $this->cambiosDeResponsable());
     }
 
     public function test_responsable_inexistente_se_rechaza(): void
     {
         $p = $this->prospecto('carla@booklovers.pe');
 
-        $this->actingAs($this->admin)->from("/prospectos/{$p->id}")
-            ->patch("/prospectos/{$p->id}/responsable", ['responsable_id' => 9999])
-            ->assertRedirect("/prospectos/{$p->id}")
-            ->assertSessionHasErrorsIn('responsable', 'responsable_id');
+        $this->actingAs($this->admin)->asignar($p, 9999)
+            ->assertRedirect("/prospectos/{$p->id}/editar")->assertSessionHasErrors('responsable_id');
         $this->assertSame($this->lucia->id, $p->fresh()->responsable_id);
-    }
-
-    public function test_cambiar_responsable_desde_editar_tambien_queda_en_el_historial(): void
-    {
-        $p = $this->prospecto('projas@rojasasoc.pe');
-
-        $this->actingAs($this->admin)->put("/prospectos/{$p->id}", [
-            'nombre' => $p->nombre, 'empresa' => $p->empresa, 'telefono' => $p->telefono, 'email' => $p->email,
-            'servicio' => $p->servicio->value, 'origen' => $p->origen->value, 'valor_estimado' => 1800,
-            'responsable_id' => $this->martin->id,
-        ])->assertRedirect("/prospectos/{$p->id}");
-
-        $this->assertSame('Responsable: Sin asignar → Martín Flores',
-            HistorialEstado::where('prospecto_id', $p->id)->latest('id')->value('nota'));
     }
 
     public function test_no_se_cambia_el_responsable_de_una_venta_ganada_o_perdida(): void
@@ -127,29 +136,17 @@ class ResponsableTest extends TestCase
         $perdido = $this->prospecto('dvega@vegarepuestos.pe'); // de Martín
         $this->actingAs($this->admin);
 
-        // la ficha no muestra el selector
-        $this->get("/prospectos/{$ganado->id}")->assertOk()
-            ->assertDontSee('name="responsable_id"', false)->assertSee('Venta finalizada');
-
-        foreach ([[$ganado, $this->martin], [$perdido, $this->lucia]] as [$p, $otro]) {
-            $antes = $p->responsable_id;
-            $this->from("/prospectos/{$p->id}")->patch("/prospectos/{$p->id}/responsable", ['responsable_id' => $otro->id, '_form' => 'responsable'])
-                ->assertRedirect("/prospectos/{$p->id}")
-                ->assertSessionHasErrorsIn('responsable', 'responsable_id');
-            $this->assertSame($antes, $p->fresh()->responsable_id);
-        }
-        $this->assertSame(0, HistorialEstado::whereColumn('estado_anterior', 'estado_nuevo')->count());
-        Mail::assertNothingSent();
-
-        // desde Editar: se pueden corregir otros datos, pero el responsable se ignora
         $this->get("/prospectos/{$ganado->id}/editar")->assertOk()
             ->assertDontSee('id="responsable_id"', false)->assertSee('la venta ya finalizó');
-        $this->put("/prospectos/{$ganado->id}", [
-            'nombre' => 'Ana Torres V.', 'empresa' => $ganado->empresa, 'telefono' => $ganado->telefono, 'email' => $ganado->email,
-            'servicio' => $ganado->servicio->value, 'origen' => $ganado->origen->value, 'valor_estimado' => 3000,
-            'responsable_id' => $this->martin->id,
-        ])->assertRedirect("/prospectos/{$ganado->id}");
+
+        // se pueden corregir otros datos, pero el responsable se ignora
+        $this->asignar($ganado, $this->martin->id, ['nombre' => 'Ana Torres V.'])->assertRedirect("/prospectos/{$ganado->id}");
+        $this->asignar($perdido, $this->lucia->id)->assertRedirect("/prospectos/{$perdido->id}");
+
         $this->assertSame(['Ana Torres V.', $this->lucia->id], [$ganado->fresh()->nombre, $ganado->fresh()->responsable_id]);
+        $this->assertSame($this->martin->id, $perdido->fresh()->responsable_id);
+        $this->assertSame(0, $this->cambiosDeResponsable());
+        Mail::assertNothingSent();
     }
 
     public function test_al_reabrir_ya_se_puede_cambiar(): void
@@ -157,15 +154,15 @@ class ResponsableTest extends TestCase
         $perdido = $this->prospecto('dvega@vegarepuestos.pe');
         $this->actingAs($this->admin)->patch("/prospectos/{$perdido->id}/reabrir", ['estado' => 'contactado', '_form' => 'reabrir']);
 
-        $this->patch("/prospectos/{$perdido->id}/responsable", ['responsable_id' => $this->lucia->id])
-            ->assertSessionHas('ok', 'Ahora el responsable es Lucía Ramos.');
+        $this->asignar($perdido, $this->lucia->id);
+        $this->assertSame($this->lucia->id, $perdido->fresh()->responsable_id);
         Mail::assertSent(AvisoAsignacion::class, fn ($m) => $m->hasTo($this->lucia->email) && $m->anterior === 'Martín Flores');
     }
 
     public function test_aviso_por_correo_al_nuevo_responsable(): void
     {
         $p = $this->prospecto('msalazar@beltec.pe');   // de Lucía, en negociación
-        $this->actingAs($this->admin)->patch("/prospectos/{$p->id}/responsable", ['responsable_id' => $this->martin->id]);
+        $this->actingAs($this->admin)->asignar($p, $this->martin->id);
 
         Mail::assertSent(AvisoAsignacion::class, 1);
         Mail::assertSent(AvisoAsignacion::class, function (AvisoAsignacion $m) use ($p) {
@@ -184,8 +181,8 @@ class ResponsableTest extends TestCase
         $p = $this->prospecto('carla@booklovers.pe');
         $this->actingAs($this->admin);
 
-        $this->patch("/prospectos/{$p->id}/responsable", ['responsable_id' => '']);
-        $this->patch("/prospectos/{$p->id}/responsable", ['responsable_id' => $this->admin->id]);
+        $this->asignar($p, '');
+        $this->asignar($p, $this->admin->id);
 
         $this->assertSame($this->admin->id, $p->fresh()->responsable_id);
         Mail::assertNothingSent();
@@ -207,8 +204,7 @@ class ResponsableTest extends TestCase
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP caído'));
         $p = $this->prospecto('msalazar@beltec.pe');
 
-        $this->actingAs($this->admin)->patch("/prospectos/{$p->id}/responsable", ['responsable_id' => $this->martin->id])
-            ->assertSessionHas('ok', 'Ahora el responsable es Martín Flores.');
+        $this->actingAs($this->admin)->asignar($p, $this->martin->id)->assertRedirect("/prospectos/{$p->id}");
         $this->assertSame($this->martin->id, $p->fresh()->responsable_id);
     }
 }

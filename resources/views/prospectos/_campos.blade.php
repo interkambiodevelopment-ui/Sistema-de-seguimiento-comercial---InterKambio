@@ -80,6 +80,7 @@
                 @endforeach
             </select>
             @error('responsable_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+            <div class="form-text">Si lo cambias, se le avisa por correo al nuevo responsable y queda en el historial.</div>
         </div>
     @endif
 

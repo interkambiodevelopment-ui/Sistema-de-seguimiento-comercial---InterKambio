@@ -272,30 +272,7 @@
                     <div class="valor">@if ($p->email)<a href="mailto:{{ $p->email }}">{{ $p->email }}</a>@else — @endif</div>
                 </div>
                 <div class="ik-dato"><div class="ik-field-label">Origen</div><div class="valor">{{ $p->origen->label() }}</div></div>
-                <div class="ik-dato" id="responsable">
-                    <div class="ik-field-label">Responsable</div>
-                    @if (auth()->user()->can('asignar', App\Models\Prospecto::class) && $p->estado->esAbierto())
-                        <form method="POST" action="{{ route('prospectos.responsable', $p) }}" class="d-flex gap-2 mt-1">
-                            @csrf @method('PATCH')
-                            <input type="hidden" name="_form" value="responsable">
-                            <select name="responsable_id" aria-label="Responsable"
-                                    class="form-select form-select-sm @if ($errors->responsable->any()) is-invalid @endif">
-                                <option value="">Sin asignar</option>
-                                @foreach ($usuarios as $u)
-                                    <option value="{{ $u->id }}" @selected($p->responsable_id === $u->id)>{{ $u->name }}</option>
-                                @endforeach
-                            </select>
-                            <button class="btn btn-outline-primary btn-sm">Cambiar</button>
-                        </form>
-                        @if ($errors->responsable->any())<div class="text-danger small mt-1">{{ $errors->responsable->first() }}</div>@endif
-                        <div class="form-text mt-1">Se le avisará por correo al nuevo responsable.</div>
-                    @else
-                        <div class="valor">{{ $p->responsable?->name ?? 'Sin asignar' }}</div>
-                        @if ($p->estado->esCerrado() && auth()->user()->can('asignar', App\Models\Prospecto::class))
-                            <div class="form-text mt-0">Venta finalizada: el responsable ya no se cambia.</div>
-                        @endif
-                    @endif
-                </div>
+                <div class="ik-dato"><div class="ik-field-label">Responsable</div><div class="valor">{{ $p->responsable?->name ?? 'Sin asignar' }}</div></div>
                 <div class="ik-dato"><div class="ik-field-label">Contactos realizados</div><div class="valor">{{ $total_contactos }}</div></div>
                 <div class="ik-dato">
                     <div class="ik-field-label">Días desde el registro</div>
