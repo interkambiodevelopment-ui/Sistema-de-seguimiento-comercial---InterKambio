@@ -22,7 +22,7 @@
     $pasos = [Estado::Nuevo, Estado::Contactado, Estado::CotizacionEnviada, Estado::Negociacion, Estado::Ganado];
     $alcanzado = $p->estado;
     if ($p->estado === Estado::Perdido) {
-        $alcanzado = $historial->first(fn ($h) => $h->estado_nuevo === Estado::Perdido)?->estado_anterior ?? Estado::Nuevo;
+        $alcanzado = $historial->first(fn ($h) => $h->estado_nuevo === Estado::Perdido && ! $h->esCambioDeResponsable())?->estado_anterior ?? Estado::Nuevo;
     }
     $indiceActual = array_search($alcanzado, $pasos, true);
 
@@ -223,8 +223,13 @@
                             </li>
                         @else
                             @php($h = $ev['item'])
-                            <li class="@if ($h->estado_nuevo === Estado::Perdido) perdido @endif">
-                                @if ($h->estado_anterior === null)
+                            <li class="@if ($h->estado_nuevo === Estado::Perdido && ! $h->esCambioDeResponsable()) perdido @endif">
+                                @if ($h->esCambioDeResponsable())
+                                    <div class="titulo">Cambio de responsable</div>
+                                    <div class="fecha">{{ Str::ucfirst($h->fecha->translatedFormat('D j \d\e F')) }}</div>
+                                    <div class="detalle mt-1">{{ Str::after((string) $h->nota, 'Responsable: ') }}</div>
+                                    <div class="meta mt-1">por {{ $h->usuario?->name ?? '—' }}</div>
+                                @elseif ($h->estado_anterior === null)
                                     <div class="d-flex flex-wrap align-items-center gap-2">
                                         <span class="titulo">Prospecto registrado</span>
                                         @include('partials.estado', ['estado' => $h->estado_nuevo])
@@ -267,7 +272,25 @@
                     <div class="valor">@if ($p->email)<a href="mailto:{{ $p->email }}">{{ $p->email }}</a>@else — @endif</div>
                 </div>
                 <div class="ik-dato"><div class="ik-field-label">Origen</div><div class="valor">{{ $p->origen->label() }}</div></div>
-                <div class="ik-dato"><div class="ik-field-label">Responsable</div><div class="valor">{{ $p->responsable?->name ?? 'Sin asignar' }}</div></div>
+                <div class="ik-dato" id="responsable">
+                    <div class="ik-field-label">Responsable</div>
+                    @can('asignar', App\Models\Prospecto::class)
+                        <form method="POST" action="{{ route('prospectos.responsable', $p) }}" class="d-flex gap-2 mt-1">
+                            @csrf @method('PATCH')
+                            <select name="responsable_id" aria-label="Responsable"
+                                    class="form-select form-select-sm @if ($errors->responsable->any()) is-invalid @endif">
+                                <option value="">Sin asignar</option>
+                                @foreach ($usuarios as $u)
+                                    <option value="{{ $u->id }}" @selected($p->responsable_id === $u->id)>{{ $u->name }}</option>
+                                @endforeach
+                            </select>
+                            <button class="btn btn-outline-primary btn-sm">Cambiar</button>
+                        </form>
+                        @if ($errors->responsable->any())<div class="text-danger small mt-1">{{ $errors->responsable->first() }}</div>@endif
+                    @else
+                        <div class="valor">{{ $p->responsable?->name ?? 'Sin asignar' }}</div>
+                    @endcan
+                </div>
                 <div class="ik-dato"><div class="ik-field-label">Contactos realizados</div><div class="valor">{{ $total_contactos }}</div></div>
                 <div class="ik-dato">
                     <div class="ik-field-label">Días desde el registro</div>

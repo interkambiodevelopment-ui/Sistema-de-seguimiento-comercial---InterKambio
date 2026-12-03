@@ -23,6 +23,12 @@ class HistorialEstado extends Model
         ];
     }
 
+    /** Fila que no cambia el estado sino el responsable (la nota dice "Responsable: A → B"). */
+    public function esCambioDeResponsable(): bool
+    {
+        return $this->estado_anterior !== null && $this->estado_anterior === $this->estado_nuevo;
+    }
+
     public function prospecto(): BelongsTo
     {
         return $this->belongsTo(Prospecto::class);

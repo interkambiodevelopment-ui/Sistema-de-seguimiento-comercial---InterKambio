@@ -27,6 +27,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/prospectos/{prospecto}/contactos', [SeguimientoController::class, 'contacto'])->name('prospectos.contacto');
     Route::patch('/prospectos/{prospecto}/reprogramar', [SeguimientoController::class, 'reprogramar'])->name('prospectos.reprogramar');
     Route::patch('/prospectos/{prospecto}/perdido', [SeguimientoController::class, 'perdido'])->name('prospectos.perdido');
+    Route::patch('/prospectos/{prospecto}/responsable', [SeguimientoController::class, 'responsable'])->name('prospectos.responsable');
     Route::patch('/prospectos/{prospecto}/reabrir', [SeguimientoController::class, 'reabrir'])->name('prospectos.reabrir');
 
     Route::resource('usuarios', UsuarioController::class)->except('show')->parameters(['usuarios' => 'usuario']);

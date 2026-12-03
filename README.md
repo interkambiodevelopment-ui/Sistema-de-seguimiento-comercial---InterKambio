@@ -28,7 +28,7 @@ cuyas 17 pruebas están portadas a [`tests/Unit/SeguimientoServiceTest.php`](tes
 | WhatsApp | Botón **WhatsApp** en la ficha: abre WhatsApp (web o app) con el número y un mensaje de seguimiento ya escrito, mediante un enlace `wa.me` (sin API ni costo). Después de escribirle, registre el contacto en la ficha |
 | Formulario de interkambio.pe | `POST /api/formulario` (con token) recibe cada mensaje del formulario «Contáctanos». Persona nueva → prospecto «Formulario web», asignado por turnos entre vendedores. Persona que ya existe → «mensaje del cliente» en su ficha, sin cambiar el estado. Aviso por correo al responsable y a los admin. Ver [integración del formulario](#integración-con-el-formulario-de-interkambiope) |
 
-**Permisos.** El *admin* ve y edita todo, asigna responsables, elimina prospectos y gestiona
+**Permisos.** El *admin* ve y edita todo, asigna o cambia responsables en cualquier estado (desde la tarjeta **Datos** de la ficha o desde **Editar**; el cambio queda en el historial), elimina prospectos y gestiona
 usuarios. El *vendedor* ve y edita sus prospectos y los que no tienen responsable. Lo que
 registra un vendedor queda a su cargo.
 
@@ -280,6 +280,7 @@ Todas, salvo `/login` y `/api/formulario` (que usa token), requieren haber inici
 | POST | `/prospectos/{id}/contactos` | Registrar contacto |
 | PATCH | `/prospectos/{id}/reprogramar` | Reprogramar seguimiento |
 | PATCH | `/prospectos/{id}/perdido` | Marcar como perdido (motivo obligatorio) |
+| PATCH | `/prospectos/{id}/responsable` | Asignar o cambiar responsable (solo admin) |
 | PATCH | `/prospectos/{id}/reabrir` | Reabrir una oportunidad cerrada |
 | GET | `/dashboard` | Dashboard: grupos, vendedores, origen, servicio, evolución mensual y tiempos |
 | GET | `/embudo` | Embudo: cantidad y valor por estado, por servicio, tasa de cierre |

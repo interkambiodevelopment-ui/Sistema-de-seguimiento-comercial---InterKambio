@@ -230,15 +230,48 @@ class SeguimientoService
     /**
      * Actualiza los datos de contacto y clasificación de un prospecto (no su estado ni su seguimiento).
      */
-    public function actualizarProspecto(Prospecto $p, array $datos): Prospecto
+    public function actualizarProspecto(Prospecto $p, array $datos, ?User $usuario = null, CarbonInterface|string|null $hoy = null): Prospecto
     {
         $limpio = $this->validarDatosProspecto($datos, $p->id);
-        if (array_key_exists('responsable_id', $datos)) {
-            $limpio['responsable_id'] = $datos['responsable_id'] ?: null;
-        }
-        $p->fill($limpio)->save();
+        DB::transaction(function () use ($p, $limpio, $datos, $usuario, $hoy) {
+            $p->fill($limpio)->save();
+            if (array_key_exists('responsable_id', $datos)) {
+                $this->asignarResponsable($p, $datos['responsable_id'] ?: null, $usuario, $hoy);
+            }
+        });
 
         return $p;
+    }
+
+    /**
+     * Asigna o cambia el responsable, en cualquier estado de la oportunidad (también en plena
+     * negociación). Deja constancia en el historial. Devuelve false si no hubo cambio.
+     */
+    public function asignarResponsable(Prospecto $p, int|string|null $responsableId, ?User $usuario = null, CarbonInterface|string|null $hoy = null): bool
+    {
+        $hoy = $this->hoy($hoy);
+        $nuevo = null;
+        if ($responsableId !== null && $responsableId !== '') {
+            $nuevo = User::find((int) $responsableId);
+            if (! $nuevo) {
+                throw new ReglaNegocioException('El responsable elegido no existe', 'responsable_id');
+            }
+        }
+        $p->loadMissing('responsable');
+        $anterior = $p->responsable;
+        if ($anterior?->id === $nuevo?->id) {
+            return false;
+        }
+
+        DB::transaction(function () use ($p, $anterior, $nuevo, $usuario, $hoy) {
+            $p->responsable_id = $nuevo?->id;
+            $p->save();
+            $p->setRelation('responsable', $nuevo);
+            $this->registrarHistorial($p, $p->estado, $p->estado,
+                'Responsable: '.($anterior?->name ?? 'Sin asignar').' → '.($nuevo?->name ?? 'Sin asignar'), $usuario, $hoy);
+        });
+
+        return true;
     }
 
     public function eliminarProspecto(Prospecto $p): void

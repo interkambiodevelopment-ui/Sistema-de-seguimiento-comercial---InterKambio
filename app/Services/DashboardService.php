@@ -117,6 +117,7 @@ class DashboardService
         $ganados = HistorialEstado::query()->toBase()
             ->whereIn('prospecto_id', $ids)
             ->where('estado_nuevo', Estado::Ganado->value)
+            ->where(fn ($q) => $q->whereNull('estado_anterior')->orWhere('estado_anterior', '!=', Estado::Ganado->value))
             ->groupBy('prospecto_id')
             ->get(['prospecto_id', DB::raw('MAX(fecha) as fecha')])
             ->keyBy('prospecto_id');

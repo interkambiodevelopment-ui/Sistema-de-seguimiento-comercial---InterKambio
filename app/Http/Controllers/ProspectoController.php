@@ -84,7 +84,9 @@ class ProspectoController extends Controller
     {
         $this->authorize('view', $prospecto);
 
-        return view('prospectos.show', $this->svc->consultar($prospecto));
+        return view('prospectos.show', $this->svc->consultar($prospecto) + [
+            'usuarios' => User::orderBy('name')->get(['id', 'name']),
+        ]);
     }
 
     public function edit(Request $request, Prospecto $prospecto): View
@@ -106,7 +108,7 @@ class ProspectoController extends Controller
         } else {
             $datos['responsable_id'] = $datos['responsable_id'] ?? null;
         }
-        $this->svc->actualizarProspecto($prospecto, $datos);
+        $this->svc->actualizarProspecto($prospecto, $datos, $request->user());
 
         return redirect()->route('prospectos.show', $prospecto)->with('ok', 'Datos del prospecto actualizados.');
     }

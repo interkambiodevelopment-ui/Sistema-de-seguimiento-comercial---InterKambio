@@ -9,6 +9,7 @@ use App\Http\Requests\StoreContactoRequest;
 use App\Models\Prospecto;
 use App\Services\SeguimientoService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 /**
  * Acciones de seguimiento sobre una oportunidad: registrar contacto, reprogramar,
@@ -40,6 +41,22 @@ class SeguimientoController extends Controller
         $this->svc->marcarPerdido($prospecto, $request->validated('motivo'), $request->user());
 
         return redirect()->route('prospectos.show', $prospecto)->with('ok', 'Oportunidad marcada como Perdida.');
+    }
+
+    /** Solo el admin: asignar o cambiar el responsable desde la ficha. */
+    public function responsable(Request $request, Prospecto $prospecto): RedirectResponse
+    {
+        $this->authorize('asignar', Prospecto::class);
+        $datos = $request->validateWithBag('responsable', [
+            'responsable_id' => ['nullable', 'integer', 'exists:users,id'],
+        ], ['responsable_id.exists' => 'El responsable elegido no existe.']);
+
+        $cambio = $this->svc->asignarResponsable($prospecto, $datos['responsable_id'] ?? null, $request->user());
+        $nombre = $prospecto->fresh('responsable')->responsable?->name;
+
+        return redirect()->route('prospectos.show', $prospecto)->with('ok', ! $cambio
+            ? 'El responsable no cambió.'
+            : ($nombre ? "Ahora el responsable es {$nombre}." : 'El prospecto quedó sin responsable.'));
     }
 
     public function reabrir(ReabrirRequest $request, Prospecto $prospecto): RedirectResponse
