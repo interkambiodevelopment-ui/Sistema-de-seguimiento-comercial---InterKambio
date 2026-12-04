@@ -1,0 +1,6 @@
+---
+# cPanel → Git Version Control → "Deploy HEAD Commit" ejecuta estas tareas
+# dentro de la carpeta del repositorio. Todo el trabajo está en deploy/cpanel.sh.
+deployment:
+  tasks:
+    - /bin/bash deploy/cpanel.sh

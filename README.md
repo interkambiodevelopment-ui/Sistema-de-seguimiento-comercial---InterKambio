@@ -131,10 +131,8 @@ asignar.
    php artisan config:cache && php artisan route:cache && php artisan view:cache
    ```
 
-   Si su plan **no tiene terminal**: ejecute `composer install --no-dev` en su equipo y suba también
-   la carpeta `vendor`. Para crear las tablas, ejecute `php artisan migrate` en su equipo contra una
-   base MySQL local, exporte el resultado (`mysqldump` o phpMyAdmin) e impórtelo con phpMyAdmin del
-   hosting. Genere `APP_KEY` en local con `php artisan key:generate --show` y péguela en el `.env` del servidor.
+   Si su plan **no tiene terminal**, use el [deploy desde GitHub](#sin-terminal-deploy-desde-github-git-version-control):
+   hace estos mismos pasos al pulsar un botón.
 
 7. **Primer administrador.** Desde la terminal (pide la contraseña sin mostrarla):
 
@@ -145,12 +143,45 @@ asignar.
    No ejecute `--seed` ni `db:seed` en producción: los datos de demostración usan contraseñas
    publicadas en este README (el seeder se niega a correr con `APP_ENV=production`).
 
+   Sin terminal, el deploy desde GitHub lo crea con `php artisan usuarios:admin --inicial` (ver abajo).
+
    Luego entre al sistema y cree al resto del equipo en **Usuarios**.
 
 8. **Permisos de carpetas**: `storage/` y `bootstrap/cache/` deben poder escribirse (755 suele
    bastar en cPanel).
 
 9. Active **HTTPS** (cPanel → *SSL/TLS Status* → AutoSSL).
+
+### Sin terminal: deploy desde GitHub (Git Version Control)
+
+El repositorio incluye `.cpanel.yml`, que hace que cPanel ejecute `deploy/cpanel.sh` cada vez que
+se pulsa **Deploy HEAD Commit**. Ese script busca PHP 8.2+, instala las dependencias con Composer
+(descarga `composer.phar` si el servidor no lo tiene), genera `APP_KEY` si está vacío, ejecuta las
+migraciones, crea el primer administrador si no existe ninguno y deja todo en caché. Lo que
+muestra queda en `storage/logs/deploy.log`.
+
+1. **Clonar.** cPanel → *Git™ Version Control* → *Create*. *Clone URL*: la URL del repositorio
+   en GitHub; *Repository Path*: `interkambio` (queda en `/home/cuenta/interkambio`). Si el
+   repositorio es privado, cPanel necesita una llave de despliegue (*Deploy key*) en GitHub.
+2. **Crear `.env`.** Con el *Administrador de archivos* (active *Mostrar archivos ocultos*), copie
+   `.env.example` a `.env` dentro de esa carpeta y complételo como en el paso 5. Deje `APP_KEY`
+   vacío y agregue, solo para el primer deploy:
+
+   ```dotenv
+   ADMIN_INICIAL_NOMBRE="Nombre Apellido"
+   ADMIN_INICIAL_EMAIL=correo@interkambio.pe
+   ADMIN_INICIAL_PASSWORD=una-contraseña-de-al-menos-8
+   ```
+
+3. **Desplegar.** *Git Version Control* → *Manage* → pestaña *Pull or Deploy* → **Deploy HEAD Commit**.
+   Revise `storage/logs/deploy.log`: debe terminar en `=== Deploy terminado ===`.
+4. **Borre `ADMIN_INICIAL_PASSWORD` del `.env`** en cuanto haya entrado. Las líneas que queden no
+   hacen nada: el administrador inicial solo se crea si no hay ninguno.
+5. Siga con los pasos 3, 4, 8 y 9 de arriba (raíz del dominio en `.../interkambio/public`, PHP, permisos, HTTPS).
+
+**Actualizar:** *Pull or Deploy* → **Update from Remote** y luego **Deploy HEAD Commit**.
+cPanel solo despliega si la carpeta no tiene cambios propios: no edite archivos del proyecto en el
+servidor (salvo `.env`, que Git ignora).
 
 ### Activar el cron (recordatorios automáticos)
 

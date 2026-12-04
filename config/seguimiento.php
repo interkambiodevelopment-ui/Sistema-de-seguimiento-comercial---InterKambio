@@ -51,4 +51,15 @@ return [
         'servicio_defecto' => env('FORMULARIO_WEB_SERVICIO', 'diseno_web'),
     ],
 
+    /*
+    | Primer administrador para hostings sin terminal (deploy de cPanel):
+    | "php artisan usuarios:admin --inicial" lo crea con estos datos solo si aún no hay
+    | ningún administrador. Después de entrar, borre ADMIN_INICIAL_PASSWORD del .env.
+    */
+    'admin_inicial' => [
+        'nombre' => env('ADMIN_INICIAL_NOMBRE'),
+        'email' => env('ADMIN_INICIAL_EMAIL'),
+        'password' => env('ADMIN_INICIAL_PASSWORD'),
+    ],
+
 ];
