@@ -136,12 +136,14 @@ asignar.
    base MySQL local, exporte el resultado (`mysqldump` o phpMyAdmin) e impórtelo con phpMyAdmin del
    hosting. Genere `APP_KEY` en local con `php artisan key:generate --show` y péguela en el `.env` del servidor.
 
-7. **Primer administrador.** Desde la terminal:
+7. **Primer administrador.** Desde la terminal (pide la contraseña sin mostrarla):
 
    ```bash
-   php artisan tinker
-   >>> App\Models\User::create(['name' => 'Su nombre', 'email' => 'usted@interkambio.pe', 'password' => 'una-clave-segura', 'rol' => 'admin']);
+   php artisan usuarios:admin
    ```
+
+   No ejecute `--seed` ni `db:seed` en producción: los datos de demostración usan contraseñas
+   publicadas en este README (el seeder se niega a correr con `APP_ENV=production`).
 
    Luego entre al sistema y cree al resto del equipo en **Usuarios**.
 
