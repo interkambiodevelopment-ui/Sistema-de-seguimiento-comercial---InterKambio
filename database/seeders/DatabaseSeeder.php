@@ -19,6 +19,13 @@ class DatabaseSeeder extends Seeder
 
     public function run(SeguimientoService $svc): void
     {
+        // Nunca en producción: crearía un administrador con una contraseña publicada en el README.
+        if (app()->isProduction()) {
+            $this->command?->error('Los datos de demostración no se cargan en producción. Para el primer administrador use: php artisan usuarios:admin');
+
+            return;
+        }
+
         $admin = $this->usuario('Administrador', 'admin@interkambio.test', Rol::Admin);
         $lucia = $this->usuario('Lucía Ramos', 'lucia@interkambio.test', Rol::Vendedor);
         $martin = $this->usuario('Martín Flores', 'martin@interkambio.test', Rol::Vendedor);
