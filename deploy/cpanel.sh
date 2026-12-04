@@ -7,7 +7,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 RAIZ="$(pwd)"
 mkdir -p storage/logs
-exec > >(tee -a "$RAIZ/storage/logs/deploy.log") 2>&1
+
+# Todo el trabajo va en una función cuya salida se copia a deploy.log con una tubería normal
+# (no "exec > >(tee …)": algunos cPanel no tienen /dev/fd y fallan con eso).
+desplegar() {
 echo "=== Deploy $(date '+%Y-%m-%d %H:%M:%S') en $RAIZ ==="
 
 # 1) PHP 8.2 o superior (el "php" por defecto del servidor puede ser más antiguo).
@@ -63,3 +66,6 @@ fi
 "$PHP" artisan optimize
 
 echo "=== Deploy terminado ==="
+}
+
+desplegar 2>&1 | tee -a "$RAIZ/storage/logs/deploy.log"
