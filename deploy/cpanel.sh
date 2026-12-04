@@ -30,6 +30,16 @@ if [ -z "$PHP" ]; then
 fi
 echo "PHP: $PHP ($("$PHP" -r 'echo PHP_VERSION;'))"
 
+# 1b) cPanel modifica public/.htaccess por su cuenta (MultiPHP Manager agrega el "handler" de PHP).
+#     Git deja de vigilar ese archivo en este servidor para que no bloquee los próximos deploys.
+GIT="$(command -v git || true)"
+if [ -z "$GIT" ] && [ -x /usr/local/cpanel/3rdparty/bin/git ]; then
+    GIT=/usr/local/cpanel/3rdparty/bin/git
+fi
+if [ -n "$GIT" ] && [ -d .git ]; then
+    "$GIT" update-index --skip-worktree public/.htaccess || true
+fi
+
 # 2) El .env se crea a mano (nunca está en GitHub).
 if [ ! -f .env ]; then
     echo "ERROR: falta el archivo .env en $RAIZ. Créelo a partir de .env.example (ver README) y vuelva a pulsar Deploy."
