@@ -14,7 +14,7 @@ confirmación y el correo de notificación de siempre se sigue enviando. Esta in
 
 | Dato | Valor |
 |---|---|
-| URL | `https://seguimiento.interkambio.pe/api/formulario` (la dirección final la confirma el equipo del sistema) |
+| URL | `https://seguimiento.agentedepaz.com/api/formulario` |
 | Método | `POST` |
 | Autenticación | Cabecera `Authorization: Bearer <TOKEN>` |
 | Token | Se lo entrega el equipo del sistema **por un canal privado**. No lo publique ni lo ponga en JavaScript |
@@ -87,7 +87,7 @@ add_action( 'wpcf7_mail_sent', function ( $contact_form ) {
         }
     }
 
-    wp_remote_post( 'https://seguimiento.interkambio.pe/api/formulario', array(
+    wp_remote_post( 'https://seguimiento.agentedepaz.com/api/formulario', array(
         'timeout'  => 5,
         'blocking' => false,   // no hace esperar al visitante
         'headers'  => array(
@@ -119,7 +119,7 @@ Si prefiere no tocar código, instale el plugin gratuito **CF7 to Webhook**. En 
 Prueba directa, sin WordPress, desde una terminal:
 
 ```bash
-curl -X POST https://seguimiento.interkambio.pe/api/formulario \
+curl -X POST https://seguimiento.agentedepaz.com/api/formulario \
   -H "Authorization: Bearer <TOKEN>" \
   --data-urlencode "your-name=Prueba Integración" \
   --data-urlencode "your-email=prueba@ejemplo.pe" \
