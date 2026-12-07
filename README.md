@@ -157,8 +157,9 @@ asignar.
 El repositorio incluye `.cpanel.yml`, que hace que cPanel ejecute `deploy/cpanel.sh` cada vez que
 se pulsa **Deploy HEAD Commit**. Ese script busca PHP 8.2+, instala las dependencias con Composer
 (descarga `composer.phar` si el servidor no lo tiene), genera `APP_KEY` si está vacío, ejecuta las
-migraciones, crea el primer administrador si no existe ninguno y deja todo en caché. Lo que
-muestra queda en `storage/logs/deploy.log`.
+migraciones, crea el primer administrador si no existe ninguno, deja todo en caché e instala el
+[cron de los recordatorios](#activar-el-cron-recordatorios-automáticos). Lo que muestra queda en
+`storage/logs/deploy.log`.
 
 1. **Clonar.** cPanel → *Git™ Version Control* → *Create*. *Clone URL*: la URL del repositorio
    en GitHub; *Repository Path*: `interkambio` (queda en `/home/cuenta/interkambio`). Si el
@@ -186,9 +187,15 @@ servidor (salvo `.env`, que Git ignora).
 ### Activar el cron (recordatorios automáticos)
 
 El scheduler de Laravel envía el correo de recordatorios **de lunes a viernes a las 8:00 (hora de
-Lima)**. Solo necesita una tarea cron que lo despierte cada minuto.
+Lima)**. Solo necesita una tarea cron que lo despierte.
 
-En cPanel → **Trabajos de cron** → *Agregar nuevo trabajo de cron*:
+**Con el deploy desde GitHub no hay que hacer nada:** `deploy/cpanel.sh` agrega con `crontab`
+una línea que ejecuta `schedule:run` cada 5 minutos, marcada con `# interkambio-seguimiento`, y no
+toca las demás tareas cron de la cuenta. En `deploy.log` aparece `Cron: instalado` o
+`Cron: ya instalado`; si dice `AVISO`, agregue la línea que indica a mano o pídasela al hosting.
+Cada 5 minutos basta porque las tareas programadas están en horas exactas (08:00).
+
+A mano, en cPanel → **Trabajos de cron** → *Agregar nuevo trabajo de cron*:
 
 - Configuración común: **Una vez por minuto** (`* * * * *`)
 - Comando:
